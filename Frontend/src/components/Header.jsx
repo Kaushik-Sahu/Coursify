@@ -74,15 +74,15 @@ export function Header() {
         <Logo />
       </div>
 
-      <div className="flex-1 flex justify-center max-w-md min-w-0">
-        <Search />
-      </div>
+      <div className="flex-1 flex items-center justify-end gap-1.5 sm:gap-2.5 min-w-0">
+        <div className="w-full max-w-[210px] sm:max-w-xs md:max-w-sm min-w-0">
+          <Search />
+        </div>
 
-      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
         <button
           type="button"
           onClick={() => setDarkMode((prev) => !prev)}
-          className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 transition"
+          className="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 transition shrink-0"
           title={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
           aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
         >
@@ -90,7 +90,7 @@ export function Header() {
         </button>
 
         {user ? (
-          <div className="relative" ref={notifRef}>
+          <div className="relative shrink-0" ref={notifRef}>
             <button
               type="button"
               onClick={() => setShowNotifications((prev) => !prev)}

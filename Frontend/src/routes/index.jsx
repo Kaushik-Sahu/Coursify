@@ -7,6 +7,7 @@ import { Routes, Route } from "react-router-dom";
 import Home from "../pages/Home";
 import { Courses } from "../pages/Courses";
 import { Purchased } from "../pages/Purchased";
+import { Wishlist } from "../pages/Wishlist";
 import { Yours } from "../pages/YourCourses.jsx";
 import { AdminCourse } from "../pages/AdminCourse";
 import { UserCourse } from "../pages/UserCourse";
@@ -43,6 +44,7 @@ const AppRoutes = () => (
         {/* Routes accessible only to authenticated users. */}
 
         <Route path="/purchased" element={<ProtectedRoute><Purchased /></ProtectedRoute>} />
+        <Route path="/wishlist" element={<ProtectedRoute><Wishlist /></ProtectedRoute>} />
 
         {/* Admin Protected Routes */}
         {/* Routes accessible only to authenticated administrators. */}

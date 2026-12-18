@@ -548,6 +548,158 @@ const getAllCoursesForGrant = async (req, res, next) => {
   }
 };
 
+const toggleCoursePublish = async (req, res, next) => {
+  try {
+    const course = await Course.findById(req.params.id);
+    if (!course) {
+      return next(new ErrorHandler(404, 'Course not found'));
+    }
+
+    course.published = !course.published;
+    await course.save();
+
+    if (course.creator) {
+      await Notification.create({
+        userId: course.creator,
+        userModel: 'Admin',
+        title: course.published ? 'Course Published by Admin' : 'Course Unpublished by Admin',
+        message: course.published
+          ? `Your course "${course.title}" is now visible in the catalog.`
+          : `Your course "${course.title}" was temporarily unpublished by a SuperAdmin.`,
+      });
+    }
+
+    invalidateStatsCache();
+    return res.status(200).json({
+      message: course.published ? 'Course published.' : 'Course unpublished.',
+      published: course.published,
+    });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+const toggleVideoHideByAdmin = async (req, res, next) => {
+  try {
+    const video = await CourseVideo.findById(req.params.videoId);
+    if (!video) {
+      return next(new ErrorHandler(404, 'Video not found'));
+    }
+
+    video.hidden = !video.hidden;
+    await video.save();
+
+    return res.status(200).json({
+      message: video.hidden ? 'Video hidden from learners.' : 'Video restored for learners.',
+      hidden: video.hidden,
+    });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+const messageCourseParticipants = async (req, res, next) => {
+  const { target = 'creator', sendEmail = false } = req.body;
+  const title = req.body.subject?.trim();
+  const message = req.body.message?.trim();
+
+  if (!['creator', 'learners', 'both'].includes(target)) {
+    return next(new ErrorHandler(400, 'Target must be "creator", "learners", or "both"'));
+  }
+  if (!title || !message) {
+    return next(new ErrorHandler(400, 'Subject and message are required'));
+  }
+
+  try {
+    const course = await Course.findById(req.params.id).select('title creator').lean();
+    if (!course) {
+      return next(new ErrorHandler(404, 'Course not found'));
+    }
+
+    const notifications = [];
+    const emailRecipients = [];
+
+    if (target === 'creator' || target === 'both') {
+      const creator = await Admin.findById(course.creator).select('_id email').lean();
+      if (creator) {
+        notifications.push({
+          userId: creator._id,
+          userModel: 'Admin',
+          title,
+          message: `[${course.title}] ${message}`,
+        });
+        if (sendEmail && creator.email) emailRecipients.push(creator.email);
+      }
+    }
+
+    if (target === 'learners' || target === 'both') {
+      const [enrolledUsers, enrolledAdmins] = await Promise.all([
+        User.find({ enrolledCourses: course._id }).select('_id email').lean(),
+        Admin.find({ enrolledCourses: course._id, _id: { $ne: course.creator } }).select('_id email').lean(),
+      ]);
+
+      for (const learner of enrolledUsers) {
+        notifications.push({
+          userId: learner._id,
+          userModel: 'User',
+          title,
+          message: `[${course.title}] ${message}`,
+        });
+        if (sendEmail && learner.email) emailRecipients.push(learner.email);
+      }
+
+      for (const adminLearner of enrolledAdmins) {
+        notifications.push({
+          userId: adminLearner._id,
+          userModel: 'Admin',
+          title,
+          message: `[${course.title}] ${message}`,
+        });
+        if (sendEmail && adminLearner.email) emailRecipients.push(adminLearner.email);
+      }
+    }
+
+    if (notifications.length === 0) {
+      return next(new ErrorHandler(404, 'No matching recipients found for this course'));
+    }
+
+    await Notification.insertMany(notifications);
+
+    let emailsSent = 0;
+    if (sendEmail && emailRecipients.length > 0) {
+      const uniqueEmails = [...new Set(emailRecipients)];
+      const safeBody = message
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/\n/g, '<br>');
+      const html = `<div style="font-family:Inter,Arial,sans-serif;line-height:1.6;color:#1f2937;">
+        <p style="font-size:12px;color:#6b7280;margin:0 0 12px;">Course: <strong>${course.title.replace(/</g, '&lt;')}</strong></p>
+        <div>${safeBody}</div>
+      </div>`;
+
+      await Promise.all(
+        uniqueEmails.map((addr) =>
+          sendMail(addr, title, html)
+            .then(() => {
+              emailsSent++;
+            })
+            .catch((err) => console.error(`Failed to email ${addr}:`, err.message))
+        )
+      );
+    }
+
+    return res.status(200).json({
+      message: `Sent to ${notifications.length} recipient${notifications.length === 1 ? '' : 's'}${
+        sendEmail ? ` (${emailsSent} email${emailsSent === 1 ? '' : 's'} delivered)` : ''
+      }.`,
+      recipientCount: notifications.length,
+    });
+  } catch (err) {
+    return next(err);
+  }
+};
+
 const deleteCourse = async (req, res, next) => {
   try {
     const course = await Course.findById(req.params.id);
@@ -683,6 +835,9 @@ module.exports = {
   deleteUser,
   deleteCreator,
   deleteCourse,
+  toggleCoursePublish,
+  toggleVideoHideByAdmin,
+  messageCourseParticipants,
   elevateToSuperAdmin,
   getReports,
   updateReportStatus,

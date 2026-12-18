@@ -26,8 +26,14 @@ async function deleteCourseWithAssets(course) {
     sectionIds.length ? CourseVideo.deleteMany({ sectionId: { $in: sectionIds } }) : Promise.resolve(),
     CourseSection.deleteMany({ courseId: course._id }),
     Report.deleteMany({ courseId: course._id }),
-    User.updateMany({ enrolledCourses: course._id }, { $pull: { enrolledCourses: course._id } }),
-    Admin.updateMany({ enrolledCourses: course._id }, { $pull: { enrolledCourses: course._id } }),
+    User.updateMany(
+      { $or: [{ enrolledCourses: course._id }, { wishlist: course._id }] },
+      { $pull: { enrolledCourses: course._id, wishlist: course._id } }
+    ),
+    Admin.updateMany(
+      { $or: [{ enrolledCourses: course._id }, { wishlist: course._id }] },
+      { $pull: { enrolledCourses: course._id, wishlist: course._id } }
+    ),
   ]);
 
   if (videos.length) {

@@ -37,7 +37,14 @@ const userSchema = new mongoose.Schema({
   enrolledCourses: [
     {
       type: mongoose.Schema.Types.ObjectId,
-      ref: 'Course' // This tells Mongoose to populate from the Course model.
+      ref: 'Course'
+    }
+  ],
+
+  wishlist: [
+    {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Course'
     }
   ],
 
@@ -62,6 +69,13 @@ const adminSchema = new mongoose.Schema({
   
   // Array of ObjectIds referencing the courses the creator has enrolled in.
   enrolledCourses: [
+    {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Course'
+    }
+  ],
+
+  wishlist: [
     {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Course'

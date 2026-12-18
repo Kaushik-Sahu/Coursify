@@ -1,9 +1,10 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, ChevronLeft, ChevronRight, X, Eye, EyeOff, Loader2 } from 'lucide-react';
+import { Search, ChevronLeft, ChevronRight, X, Eye, EyeOff, MessageSquare, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import api from '../api';
 import ConfirmModal from '../components/ConfirmModal';
+import CourseMessageModal from '../components/CourseMessageModal';
 import { formatDate, formatPrice, getErrorMessage } from '../utils/format';
 
 export default function SACoursesList() {
@@ -16,6 +17,8 @@ export default function SACoursesList() {
   const [loading, setLoading] = useState(true);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [messageCourse, setMessageCourse] = useState(null);
+  const [togglingId, setTogglingId] = useState(null);
   const debounceRef = useRef(null);
 
   const fetchCourses = async (p = 1, s = '') => {
@@ -43,6 +46,21 @@ export default function SACoursesList() {
     debounceRef.current = setTimeout(() => fetchCourses(1, value), 350);
   };
 
+  const handleTogglePublish = async (course) => {
+    setTogglingId(course._id);
+    try {
+      const res = await api.put(`/superadmin/courses/${course._id}/toggle-publish`);
+      setCourses((prev) =>
+        prev.map((c) => (c._id === course._id ? { ...c, published: res.data.published } : c))
+      );
+      toast.success(res.data.message);
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to update course visibility.'));
+    } finally {
+      setTogglingId(null);
+    }
+  };
+
   const confirmDelete = async () => {
     if (!deleteTarget) return;
     setDeleting(true);
@@ -67,7 +85,7 @@ export default function SACoursesList() {
             Manage Courses
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Inspect or remove any course on the platform ({total} total).
+            Oversee lessons, toggle visibility, message creators or learners, or remove courses ({total} total).
           </p>
         </div>
 
@@ -100,7 +118,7 @@ export default function SACoursesList() {
                 <Loader2 size={16} className="animate-spin" /> Loading courses...
               </div>
             ) : (
-              <table className="w-full text-left border-collapse min-w-[720px]">
+              <table className="w-full text-left border-collapse min-w-[780px]">
                 <thead>
                   <tr className="bg-slate-50 dark:bg-slate-950/50 border-b border-slate-200/70 dark:border-slate-800 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
                     <th className="p-4">Title</th>
@@ -133,7 +151,7 @@ export default function SACoursesList() {
                                 className="w-12 h-8 rounded-md object-cover border border-slate-200 dark:border-slate-700 shrink-0"
                               />
                             )}
-                            <span className="truncate max-w-[200px]" title={course.title}>
+                            <span className="truncate max-w-[190px]" title={course.title}>
                               {course.title}
                             </span>
                           </div>
@@ -158,22 +176,37 @@ export default function SACoursesList() {
                             </span>
                           )}
                         </td>
-                        <td className="p-4 text-sm text-slate-500 dark:text-slate-400">
+                        <td className="p-4 text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
                           {formatDate(course.createdAt, course._id)}
                         </td>
                         <td className="p-4 text-right whitespace-nowrap">
-                          <div className="inline-flex gap-2">
+                          <div className="inline-flex gap-1.5">
                             <button
                               type="button"
                               onClick={() => navigate(`/course/${course._id}`, { state: { course } })}
-                              className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100"
+                              className="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100"
                             >
-                              Inspect
+                              Oversee
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setMessageCourse(course)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700"
+                            >
+                              <MessageSquare size={12} /> Message
+                            </button>
+                            <button
+                              type="button"
+                              disabled={togglingId === course._id}
+                              onClick={() => handleTogglePublish(course)}
+                              className="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 hover:bg-amber-100 disabled:opacity-50"
+                            >
+                              {course.published ? 'Hide' : 'Publish'}
                             </button>
                             <button
                               type="button"
                               onClick={() => setDeleteTarget(course)}
-                              className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100"
+                              className="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100"
                             >
                               Delete
                             </button>
@@ -214,6 +247,8 @@ export default function SACoursesList() {
           )}
         </div>
       </div>
+
+      <CourseMessageModal course={messageCourse} onClose={() => setMessageCourse(null)} />
 
       <ConfirmModal
         open={Boolean(deleteTarget)}

@@ -362,10 +362,13 @@ const getUserCourseContent = async (req, res, next) => {
 
     const sections = await CourseSection.find({ courseId }).sort({ order: 1 }).lean();
     const sectionIds = sections.map((s) => s._id);
+    const isSuperAdmin = req.userRole === 'SuperAdmin';
+    const videoFilter = isSuperAdmin
+      ? { sectionId: { $in: sectionIds } }
+      : { sectionId: { $in: sectionIds }, hidden: { $ne: true } };
+
     const videos = sectionIds.length
-      ? await CourseVideo.find({ sectionId: { $in: sectionIds }, hidden: { $ne: true } })
-          .sort({ order: 1 })
-          .lean()
+      ? await CourseVideo.find(videoFilter).sort({ order: 1 }).lean()
       : [];
 
     const videosBySection = new Map();
@@ -379,6 +382,7 @@ const getUserCourseContent = async (req, res, next) => {
         duration: video.duration,
         bytes: video.bytes,
         order: video.order,
+        hidden: Boolean(video.hidden),
         videoUrl: generateSignedUrl(video.publicId, 'video'),
       });
     }
@@ -388,7 +392,12 @@ const getUserCourseContent = async (req, res, next) => {
     }
 
     return res.status(200).json({
-      course: { _id: course._id, title: course.title, description: course.description },
+      course: {
+        _id: course._id,
+        title: course.title,
+        description: course.description,
+        published: course.published,
+      },
       sections,
     });
   } catch (err) {

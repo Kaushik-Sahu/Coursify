@@ -19,7 +19,8 @@ const {
 const getCourses = async (req, res, next) => {
   try {
     const search = req.query.search?.trim();
-    const query = { published: true };
+    const isSuperAdmin = req.userRole === 'SuperAdmin';
+    const query = isSuperAdmin ? {} : { published: true };
 
     if (search) {
       query.title = { $regex: escapeRegex(search), $options: 'i' };
@@ -35,17 +36,22 @@ const getCourses = async (req, res, next) => {
       .lean();
 
     let enrolledCourseIds = new Set();
+    let wishlistIds = new Set();
     if (req.userId && (req.userRole === 'User' || req.userRole === 'Admin')) {
       const Model = req.userRole === 'Admin' ? Admin : User;
-      const current = await Model.findById(req.userId).select('enrolledCourses').lean();
+      const current = await Model.findById(req.userId).select('enrolledCourses wishlist').lean();
       if (current?.enrolledCourses) {
         enrolledCourseIds = new Set(current.enrolledCourses.map((id) => id.toString()));
+      }
+      if (current?.wishlist) {
+        wishlistIds = new Set(current.wishlist.map((id) => id.toString()));
       }
     }
 
     const courses = coursesDocs.map((course) => ({
       ...course,
       isPurchased: enrolledCourseIds.has(course._id.toString()),
+      isWishlisted: wishlistIds.has(course._id.toString()),
     }));
 
     return res.status(200).json({ courses });
@@ -66,11 +72,15 @@ const getCourseById = async (req, res, next) => {
     const isSuperAdmin = req.userRole === 'SuperAdmin';
 
     let isPurchased = false;
+    let isWishlisted = false;
     if (req.userId && (req.userRole === 'User' || req.userRole === 'Admin')) {
       const Model = req.userRole === 'Admin' ? Admin : User;
-      const account = await Model.findById(req.userId).select('enrolledCourses').lean();
+      const account = await Model.findById(req.userId).select('enrolledCourses wishlist').lean();
       isPurchased = Boolean(
         account?.enrolledCourses?.some((id) => id.toString() === courseId)
+      );
+      isWishlisted = Boolean(
+        account?.wishlist?.some((id) => id.toString() === courseId)
       );
     }
 
@@ -79,7 +89,7 @@ const getCourseById = async (req, res, next) => {
     }
 
     return res.status(200).json({
-      course: { ...course, isPurchased, isCreator },
+      course: { ...course, isPurchased, isWishlisted, isCreator },
     });
   } catch (err) {
     return next(err);
@@ -114,7 +124,7 @@ const purchaseCourse = async (req, res, next) => {
       }
       const admin = await Admin.findByIdAndUpdate(
         userId,
-        { $addToSet: { enrolledCourses: courseId } },
+        { $addToSet: { enrolledCourses: courseId }, $pull: { wishlist: courseId } },
         { new: true }
       );
       if (!admin) {
@@ -123,7 +133,7 @@ const purchaseCourse = async (req, res, next) => {
     } else {
       const user = await User.findByIdAndUpdate(
         userId,
-        { $addToSet: { enrolledCourses: courseId } },
+        { $addToSet: { enrolledCourses: courseId }, $pull: { wishlist: courseId } },
         { new: true }
       );
       if (!user) {
@@ -132,6 +142,79 @@ const purchaseCourse = async (req, res, next) => {
     }
 
     return res.status(200).json({ message: 'Course purchased successfully' });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+const getWishlist = async (req, res, next) => {
+  try {
+    if (req.userRole === 'SuperAdmin') {
+      return res.status(200).json({ wishlist: [] });
+    }
+
+    const Model = req.userRole === 'Admin' ? Admin : User;
+    const account = await Model.findById(req.userId)
+      .select('wishlist enrolledCourses')
+      .populate({
+        path: 'wishlist',
+        populate: { path: 'creator', select: 'username' },
+      })
+      .lean();
+
+    if (!account) {
+      return next(new ErrorHandler(404, 'Account not found'));
+    }
+
+    const enrolledIds = new Set((account.enrolledCourses || []).map((id) => id.toString()));
+    const wishlist = (account.wishlist || []).map((course) => ({
+      ...course,
+      isPurchased: enrolledIds.has(course._id.toString()),
+      isWishlisted: true,
+    }));
+
+    return res.status(200).json({ wishlist });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+const toggleWishlist = async (req, res, next) => {
+  const userId = req.userId;
+  const { courseId } = req.params;
+
+  try {
+    if (req.userRole === 'SuperAdmin') {
+      return next(new ErrorHandler(400, 'SuperAdmins do not use wishlists.'));
+    }
+
+    const course = await Course.findById(courseId).select('creator published').lean();
+    if (!course) {
+      return next(new ErrorHandler(404, 'Course not found'));
+    }
+
+    if (req.userRole === 'Admin' && course.creator.toString() === userId) {
+      return next(new ErrorHandler(400, 'You cannot wishlist your own course'));
+    }
+
+    const Model = req.userRole === 'Admin' ? Admin : User;
+    const account = await Model.findById(userId).select('wishlist').lean();
+    if (!account) {
+      return next(new ErrorHandler(404, 'Account not found'));
+    }
+
+    const exists = (account.wishlist || []).some((id) => id.toString() === courseId);
+    if (exists) {
+      await Model.findByIdAndUpdate(userId, { $pull: { wishlist: courseId } });
+      return res.status(200).json({ wishlisted: false, message: 'Removed from wishlist' });
+    }
+
+    if (!course.published) {
+      return next(new ErrorHandler(400, 'Cannot wishlist an unpublished course'));
+    }
+
+    await Model.findByIdAndUpdate(userId, { $addToSet: { wishlist: courseId } });
+    return res.status(200).json({ wishlisted: true, message: 'Added to wishlist' });
   } catch (err) {
     return next(err);
   }
@@ -283,6 +366,8 @@ module.exports = {
   getCourseById,
   purchaseCourse,
   purchasedCourses,
+  getWishlist,
+  toggleWishlist,
   getMe,
   submitReport,
   checkUsername,

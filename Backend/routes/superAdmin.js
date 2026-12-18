@@ -36,6 +36,9 @@ router.delete('/creator/:id', superAdminAuth, superAdminController.deleteCreator
 // Course management (keep /courses/all before parameterized routes)
 router.get('/courses/all', superAdminAuth, superAdminController.getAllCoursesForGrant);
 router.get('/courses', superAdminAuth, superAdminController.getCourses);
+router.put('/courses/:id/toggle-publish', superAdminAuth, superAdminController.toggleCoursePublish);
+router.post('/courses/:id/message', superAdminAuth, superAdminController.messageCourseParticipants);
+router.put('/videos/:videoId/toggle-hide', superAdminAuth, superAdminController.toggleVideoHideByAdmin);
 router.delete('/courses/:id', superAdminAuth, superAdminController.deleteCourse);
 
 // Report management

@@ -26,6 +26,8 @@ router.get('/courses', optionalAuth, userController.getCourses);
 router.get('/courses/:courseId', optionalAuth, userController.getCourseById);
 router.post('/courses/:courseId', authMiddleware, userController.purchaseCourse);
 router.get('/purchasedCourses', authMiddleware, userController.purchasedCourses);
+router.get('/wishlist', authMiddleware, userController.getWishlist);
+router.post('/wishlist/:courseId', authMiddleware, userController.toggleWishlist);
 router.get('/courses/:courseId/content', authMiddleware, contentController.getUserCourseContent);
 
 // Reporting

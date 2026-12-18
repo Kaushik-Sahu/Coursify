@@ -4,6 +4,7 @@ import {
   Home,
   BookOpen,
   GraduationCap,
+  Heart,
   FolderKanban,
   UserCircle,
   LayoutDashboard,
@@ -24,6 +25,7 @@ const MENU_ITEMS = {
   ],
   user: [
     { title: 'My Learning', icon: GraduationCap, path: '/purchased', match: (p) => p.startsWith('/purchased') },
+    { title: 'Wishlist', icon: Heart, path: '/wishlist', match: (p) => p.startsWith('/wishlist') },
     { title: 'Profile & Settings', icon: UserCircle, path: '/profile', match: (p) => p === '/profile' || p === '/settings' },
   ],
   admin: [
@@ -34,6 +36,7 @@ const MENU_ITEMS = {
       match: (p) => p.startsWith('/admin/'),
     },
     { title: 'My Learning', icon: GraduationCap, path: '/purchased', match: (p) => p.startsWith('/purchased') },
+    { title: 'Wishlist', icon: Heart, path: '/wishlist', match: (p) => p.startsWith('/wishlist') },
     { title: 'Profile & Settings', icon: UserCircle, path: '/profile', match: (p) => p === '/profile' || p === '/settings' },
   ],
   superadmin: [

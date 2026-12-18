@@ -16,9 +16,12 @@ import {
   X,
   Loader2,
   Eye,
+  EyeOff,
+  Heart,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import api from '../api';
+import CourseMessageModal from '../components/CourseMessageModal';
 import { userState, authModalState } from '../store/atoms';
 import {
   FALLBACK_COURSE_IMAGE,
@@ -38,7 +41,12 @@ export function UserCourse() {
 
   const [course, setCourse] = useState(location.state?.course || null);
   const [isEnrolled, setIsEnrolled] = useState(false);
+  const [isWishlisted, setIsWishlisted] = useState(false);
   const [isCreator, setIsCreator] = useState(false);
+  const [wishlistLoading, setWishlistLoading] = useState(false);
+  const [showMessageModal, setShowMessageModal] = useState(false);
+  const [togglingPublish, setTogglingPublish] = useState(false);
+  const [togglingVideoId, setTogglingVideoId] = useState(null);
   const [sections, setSections] = useState([]);
   const [activeVideo, setActiveVideo] = useState(null);
   const [activeSectionId, setActiveSectionId] = useState(null);
@@ -102,6 +110,7 @@ export function UserCourse() {
         const fetchedCourse = res.data.course;
         setCourse(fetchedCourse);
         setIsCreator(Boolean(fetchedCourse.isCreator));
+        setIsWishlisted(Boolean(fetchedCourse.isWishlisted));
 
         const hasToken = Boolean(localStorage.getItem('accessToken'));
         const userType = localStorage.getItem('type');
@@ -205,6 +214,7 @@ export function UserCourse() {
     try {
       await api.post(`/users/courses/${courseId}`);
       setIsEnrolled(true);
+      setIsWishlisted(false);
       setIsPreview(false);
       await loadContent();
       toast.success('Enrolled! Welcome to the classroom.');
@@ -212,6 +222,60 @@ export function UserCourse() {
       toast.error(getErrorMessage(err, 'Failed to enroll in this course.'));
     } finally {
       setPurchasing(false);
+    }
+  };
+
+  const handleToggleWishlist = async () => {
+    if (!localStorage.getItem('accessToken')) {
+      toast.info('Sign in to save courses to your wishlist.');
+      setAuthModal({ mode: 'login', role: 'user' });
+      return;
+    }
+
+    setWishlistLoading(true);
+    try {
+      const res = await api.post(`/users/wishlist/${courseId}`);
+      setIsWishlisted(res.data.wishlisted);
+      toast.success(res.data.message);
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to update wishlist.'));
+    } finally {
+      setWishlistLoading(false);
+    }
+  };
+
+  const handleTogglePublish = async () => {
+    setTogglingPublish(true);
+    try {
+      const res = await api.put(`/superadmin/courses/${courseId}/toggle-publish`);
+      setCourse((prev) => (prev ? { ...prev, published: res.data.published } : prev));
+      toast.success(res.data.message);
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to update course visibility.'));
+    } finally {
+      setTogglingPublish(false);
+    }
+  };
+
+  const handleToggleHideVideo = async (video) => {
+    setTogglingVideoId(video._id);
+    try {
+      const res = await api.put(`/superadmin/videos/${video._id}/toggle-hide`);
+      const nextHidden = res.data.hidden;
+      setSections((prev) =>
+        prev.map((sec) => ({
+          ...sec,
+          videos: (sec.videos || []).map((v) =>
+            v._id === video._id ? { ...v, hidden: nextHidden } : v
+          ),
+        }))
+      );
+      setActiveVideo((prev) => (prev?._id === video._id ? { ...prev, hidden: nextHidden } : prev));
+      toast.success(res.data.message);
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to update video visibility.'));
+    } finally {
+      setTogglingVideoId(null);
     }
   };
 
@@ -451,7 +515,27 @@ export function UserCourse() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end">
+            {user === 'superadmin' && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setShowMessageModal(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white transition"
+                >
+                  <MessageSquare size={13} /> Message
+                </button>
+                <button
+                  type="button"
+                  disabled={togglingPublish}
+                  onClick={handleTogglePublish}
+                  className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-amber-300 transition disabled:opacity-50"
+                >
+                  {course.published ? <EyeOff size={13} /> : <Eye size={13} />}
+                  {course.published ? 'Unpublish' : 'Publish'}
+                </button>
+              </>
+            )}
             <button
               type="button"
               onClick={() => setIsPreview(true)}
@@ -460,7 +544,7 @@ export function UserCourse() {
               <Eye size={13} /> Overview
             </button>
             <span className="text-[11px] bg-indigo-500/20 border border-indigo-500/40 text-indigo-300 px-2.5 py-1 rounded-full font-semibold">
-              {user === 'superadmin' ? 'Admin View' : 'Enrolled'}
+              {user === 'superadmin' ? 'Admin Oversight' : 'Enrolled'}
             </span>
           </div>
         </div>
@@ -494,7 +578,21 @@ export function UserCourse() {
                           {activeVideo.bytes > 0 && <span>{formatBytes(activeVideo.bytes)}</span>}
                         </div>
                       </div>
-                      {user !== 'superadmin' && (
+                      {user === 'superadmin' ? (
+                        <button
+                          type="button"
+                          disabled={togglingVideoId === activeVideo._id}
+                          onClick={() => handleToggleHideVideo(activeVideo)}
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition disabled:opacity-50 ${
+                            activeVideo.hidden
+                              ? 'bg-emerald-950/60 hover:bg-emerald-900/60 text-emerald-300 border-emerald-800'
+                              : 'bg-amber-950/60 hover:bg-amber-900/60 text-amber-300 border-amber-800'
+                          }`}
+                        >
+                          {activeVideo.hidden ? <Eye size={13} /> : <EyeOff size={13} />}
+                          {activeVideo.hidden ? 'Restore Video' : 'Hide Video'}
+                        </button>
+                      ) : (
                         <button
                           type="button"
                           onClick={() => openReport('video')}
@@ -673,7 +771,14 @@ export function UserCourse() {
                                   }`}
                                 />
                                 <div className="min-w-0">
-                                  <p className="text-xs font-semibold truncate">{video.title}</p>
+                                  <p className="text-xs font-semibold truncate flex items-center gap-1.5">
+                                    <span className="truncate">{video.title}</span>
+                                    {video.hidden && (
+                                      <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-950 text-amber-300 shrink-0">
+                                        Hidden
+                                      </span>
+                                    )}
+                                  </p>
                                   <span className="text-[10px] text-slate-500 mt-0.5 block">
                                     {formatDuration(video.duration)}
                                   </span>
@@ -692,6 +797,10 @@ export function UserCourse() {
         </div>
 
         {reportModal}
+        <CourseMessageModal
+          course={showMessageModal ? course : null}
+          onClose={() => setShowMessageModal(false)}
+        />
       </div>
     );
   }
@@ -759,7 +868,33 @@ export function UserCourse() {
               </p>
 
               <div className="space-y-3">
-                {isEnrolled ? (
+                {user === 'superadmin' ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setIsPreview(false)}
+                      className="w-full h-12 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl shadow-md shadow-indigo-600/20 transition"
+                    >
+                      Oversee Classroom
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowMessageModal(true)}
+                      className="w-full h-11 bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 font-semibold text-sm rounded-xl transition flex items-center justify-center gap-2 border border-indigo-200 dark:border-indigo-800"
+                    >
+                      <MessageSquare size={15} /> Message Creator / Learners
+                    </button>
+                    <button
+                      type="button"
+                      disabled={togglingPublish}
+                      onClick={handleTogglePublish}
+                      className="w-full h-11 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/40 text-amber-700 dark:text-amber-300 font-semibold text-sm rounded-xl transition flex items-center justify-center gap-2 border border-amber-200 dark:border-amber-800 disabled:opacity-50"
+                    >
+                      {course.published ? <EyeOff size={15} /> : <Eye size={15} />}
+                      {course.published ? 'Unpublish Course' : 'Publish Course'}
+                    </button>
+                  </>
+                ) : isEnrolled ? (
                   <button
                     type="button"
                     onClick={() => setIsPreview(false)}
@@ -776,15 +911,30 @@ export function UserCourse() {
                     Manage Course Content
                   </button>
                 ) : (
-                  <button
-                    type="button"
-                    onClick={handlePurchase}
-                    disabled={purchasing}
-                    className="w-full h-12 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl shadow-md shadow-indigo-600/20 transition flex items-center justify-center gap-2 disabled:opacity-60"
-                  >
-                    {purchasing && <Loader2 size={16} className="animate-spin" />}
-                    {purchasing ? 'Enrolling...' : 'Enroll Now'}
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={handlePurchase}
+                      disabled={purchasing}
+                      className="w-full h-12 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl shadow-md shadow-indigo-600/20 transition flex items-center justify-center gap-2 disabled:opacity-60"
+                    >
+                      {purchasing && <Loader2 size={16} className="animate-spin" />}
+                      {purchasing ? 'Enrolling...' : 'Enroll Now'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={wishlistLoading}
+                      onClick={handleToggleWishlist}
+                      className={`w-full h-11 font-semibold text-sm rounded-xl transition flex items-center justify-center gap-2 border disabled:opacity-60 ${
+                        isWishlisted
+                          ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800 hover:bg-rose-100'
+                          : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-transparent hover:bg-slate-200 dark:hover:bg-slate-700'
+                      }`}
+                    >
+                      <Heart size={15} className={isWishlisted ? 'fill-current' : ''} />
+                      {isWishlisted ? 'Saved in Wishlist' : 'Add to Wishlist'}
+                    </button>
+                  </>
                 )}
 
                 <button
@@ -826,6 +976,10 @@ export function UserCourse() {
       </div>
 
       {reportModal}
+      <CourseMessageModal
+        course={showMessageModal ? course : null}
+        onClose={() => setShowMessageModal(false)}
+      />
     </div>
   );
 }

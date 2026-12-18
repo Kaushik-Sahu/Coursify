@@ -1,6 +1,16 @@
+import { Heart } from 'lucide-react';
 import { FALLBACK_COURSE_IMAGE, formatPrice } from '../utils/format';
 
-export function Card({ title, imageLink, price, buttons, badge, creatorName }) {
+export function Card({
+  title,
+  imageLink,
+  price,
+  buttons,
+  badge,
+  creatorName,
+  wishlisted,
+  onToggleWishlist,
+}) {
   return (
     <div className="group rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200 w-full flex flex-col overflow-hidden text-left">
       <div className="relative overflow-hidden aspect-video bg-slate-100 dark:bg-slate-800">
@@ -22,6 +32,24 @@ export function Card({ title, imageLink, price, buttons, badge, creatorName }) {
           <div className="absolute top-3 right-3 bg-white/95 dark:bg-slate-900/90 backdrop-blur-sm px-2.5 py-1 rounded-full text-xs font-bold text-slate-900 dark:text-white shadow-sm">
             {formatPrice(price)}
           </div>
+        )}
+        {onToggleWishlist && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleWishlist();
+            }}
+            aria-label={wishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
+            title={wishlisted ? 'Remove from wishlist' : 'Save to wishlist'}
+            className={`absolute bottom-3 right-3 p-2 rounded-full backdrop-blur-sm shadow-sm transition active:scale-90 ${
+              wishlisted
+                ? 'bg-rose-500 text-white hover:bg-rose-600'
+                : 'bg-white/90 dark:bg-slate-900/85 text-slate-600 dark:text-slate-300 hover:text-rose-500 dark:hover:text-rose-400'
+            }`}
+          >
+            <Heart size={15} className={wishlisted ? 'fill-current' : ''} />
+          </button>
         )}
       </div>
 
@@ -47,7 +75,8 @@ export function Card({ title, imageLink, price, buttons, badge, creatorName }) {
           >
             {buttons.map((button, index) => {
               const isFullRow = buttons.length === 3 && index === 0;
-              const isPrimary = button.variant === 'primary' || (!button.variant && index === buttons.length - 1);
+              const isPrimary =
+                button.variant === 'primary' || (!button.variant && index === buttons.length - 1);
               const isDanger = button.variant === 'danger';
 
               return (

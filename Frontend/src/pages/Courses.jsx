@@ -5,6 +5,7 @@ import { BookOpen, X } from 'lucide-react';
 import { toast } from 'sonner';
 import api from '../api';
 import { Card } from '../ui/Card';
+import CourseMessageModal from '../components/CourseMessageModal';
 import { userState, authModalState } from '../store/atoms';
 import { getErrorMessage } from '../utils/format';
 
@@ -36,12 +37,14 @@ export function Courses() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [purchasingId, setPurchasingId] = useState(null);
+  const [messageCourse, setMessageCourse] = useState(null);
 
   const user = useRecoilValue(userState);
   const setAuthModal = useSetRecoilState(authModalState);
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const searchQuery = searchParams.get('search') || '';
+  const isSuperAdmin = user === 'superadmin';
 
   useEffect(() => {
     let cancelled = false;
@@ -76,7 +79,7 @@ export function Courses() {
     try {
       await api.post(`/users/courses/${courseId}`);
       setCourses((prev) =>
-        prev.map((c) => (c._id === courseId ? { ...c, isPurchased: true } : c))
+        prev.map((c) => (c._id === courseId ? { ...c, isPurchased: true, isWishlisted: false } : c))
       );
       toast.success('Enrolled successfully! Ready to learn.');
     } catch (err) {
@@ -86,15 +89,35 @@ export function Courses() {
     }
   };
 
+  const handleToggleWishlist = async (courseId) => {
+    if (!localStorage.getItem('accessToken')) {
+      toast.info('Sign in to save courses to your wishlist.');
+      setAuthModal({ mode: 'login', role: 'user' });
+      return;
+    }
+
+    try {
+      const res = await api.post(`/users/wishlist/${courseId}`);
+      setCourses((prev) =>
+        prev.map((c) => (c._id === courseId ? { ...c, isWishlisted: res.data.wishlisted } : c))
+      );
+      toast.success(res.data.message);
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to update wishlist.'));
+    }
+  };
+
   return (
     <div className="min-h-screen pb-14 animate-fade-in">
       <div className="bg-white dark:bg-slate-950 border-b border-slate-200/80 dark:border-slate-800 py-10 px-5 sm:px-8 mb-8">
         <div className="max-w-7xl mx-auto text-center">
           <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-            Explore Courses
+            {isSuperAdmin ? 'Course Catalog Oversight' : 'Explore Courses'}
           </h1>
           <p className="mt-2.5 text-sm sm:text-base text-slate-600 dark:text-slate-400 max-w-xl mx-auto">
-            Browse published courses from verified creators and start learning at your own pace.
+            {isSuperAdmin
+              ? 'Oversee published and draft courses, inspect lessons, and message creators or enrolled learners.'
+              : 'Browse published courses from verified creators and start learning at your own pace.'}
           </p>
           {searchQuery && (
             <div className="mt-4 inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 text-xs font-semibold">
@@ -127,10 +150,37 @@ export function Courses() {
                 title={course.title}
                 imageLink={course.image}
                 price={course.price}
-                badge={course.isPurchased ? 'Enrolled' : undefined}
+                badge={
+                  isSuperAdmin
+                    ? course.published
+                      ? 'Live'
+                      : 'Draft'
+                    : course.isPurchased
+                    ? 'Enrolled'
+                    : undefined
+                }
                 creatorName={course.creator?.username}
+                wishlisted={Boolean(course.isWishlisted)}
+                onToggleWishlist={
+                  !isSuperAdmin && !course.isPurchased
+                    ? () => handleToggleWishlist(course._id)
+                    : undefined
+                }
                 buttons={
-                  course.isPurchased || user === 'superadmin'
+                  isSuperAdmin
+                    ? [
+                        {
+                          text: 'Message',
+                          variant: 'secondary',
+                          onClick: () => setMessageCourse(course),
+                        },
+                        {
+                          text: 'Oversee',
+                          variant: 'primary',
+                          onClick: () => navigate(`/course/${course._id}`, { state: { course } }),
+                        },
+                      ]
+                    : course.isPurchased
                     ? [
                         {
                           text: 'Details',
@@ -185,6 +235,8 @@ export function Courses() {
           </div>
         )}
       </div>
+
+      <CourseMessageModal course={messageCourse} onClose={() => setMessageCourse(null)} />
     </div>
   );
 }
