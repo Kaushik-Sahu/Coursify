@@ -1,80 +1,37 @@
-/**
- * Generates the HTML content for an OTP verification email.
- * @returns {string} The complete HTML structure for the email.
- */
-const otpTemplate = (otp) => {
-    return `
-    <!DOCTYPE html>
-    <html>
-    <head>
-        <meta charset="UTF-8">
-        <title>OTP Verification</title>
-        <style>
-            body {
-                font-family: Arial, sans-serif;
-                background-color: #f4f4f4;
-                margin: 0;
-                padding: 0;
-            }
-            .container {
-                width: 100%;
-                max-width: 600px;
-                margin: 0 auto;
-                background-color: #ffffff;
-                padding: 20px;
-                border-radius: 8px;
-                box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-            }
-            .header {
-                text-align: center;
-                padding-bottom: 20px;
-            }
-            .header h1 {
-                margin: 0;
-                color: #333333;
-            }
-            .content {
-                text-align: center;
-            }
-            .content p {
-                color: #555555;
-                line-height: 1.6;
-            }
-            .otp-code {
-                display: inline-block;
-                font-size: 24px;
-                color: #333333;
-                background-color: #f0f0f0;
-                padding: 10px 20px;
-                border-radius: 4px;
-                letter-spacing: 2px;
-                margin: 20px 0;
-            }
-            .footer {
-                text-align: center;
-                padding-top: 20px;
-                font-size: 12px;
-                color: #999999;
-            }
-        </style>
-    </head>
-    <body>
-        <div class="container">
-            <div class="header">
-                <h1>OTP Verification</h1>
-            </div>
-            <div class="content">
-                <p>Your One-Time Password (OTP) for verification is:</p>
-                <div class="otp-code">${otp}</div>
-                <p>This OTP is valid for 2 minutes. Please do not share it with anyone.</p>
-            </div>
-            <div class="footer">
-                <p>&copy; 2025 Coursify. All rights reserved.</p>
-            </div>
-        </div>
-    </body>
-    </html>
-    `;
+const otpTemplate = (otp, expiryMinutes = 2, purpose = 'verification') => {
+  const isReset = purpose === 'reset';
+  const heading = isReset ? 'Password Reset' : 'Verify Your Email';
+  const lead = isReset
+    ? 'Use the code below to reset your Coursify password:'
+    : 'Use the code below to finish creating your Coursify account:';
+  const year = new Date().getFullYear();
+
+  return `
+  <!DOCTYPE html>
+  <html>
+  <head>
+    <meta charset="UTF-8">
+    <title>${heading}</title>
+  </head>
+  <body style="margin:0;padding:24px;background:#f4f5f7;font-family:Inter,Arial,sans-serif;">
+    <div style="max-width:480px;margin:0 auto;background:#ffffff;border-radius:16px;padding:32px;border:1px solid #e5e7eb;">
+      <h1 style="margin:0 0 12px;font-size:22px;color:#111827;text-align:center;">${heading}</h1>
+      <p style="margin:0 0 24px;font-size:14px;color:#4b5563;text-align:center;line-height:1.6;">${lead}</p>
+      <div style="text-align:center;margin:0 0 24px;">
+        <span style="display:inline-block;font-size:28px;font-weight:700;letter-spacing:6px;color:#4338ca;background:#eef2ff;padding:12px 24px;border-radius:10px;">
+          ${otp}
+        </span>
+      </div>
+      <p style="margin:0;font-size:13px;color:#6b7280;text-align:center;">
+        This code expires in ${expiryMinutes} minutes. If you didn't request this, you can safely ignore this email.
+      </p>
+      <p style="margin:24px 0 0;padding-top:16px;border-top:1px solid #f3f4f6;font-size:12px;color:#9ca3af;text-align:center;">
+        &copy; ${year} Coursify
+      </p>
+    </div>
+  </body>
+  </html>
+  `;
 };
 
 module.exports = otpTemplate;

@@ -1,71 +1,53 @@
-const { Verification } = require('../database/db');
+const crypto = require('crypto');
+const { Verification, PasswordReset } = require('../database/db');
 const sendMail = require('../utils/mailer');
 const otpTemplate = require('../utils/emailTemplate');
 
+const generateOTP = () => crypto.randomInt(100000, 1000000).toString();
 
-/**
- * Generates a random 6-digit One-Time Password (OTP).
- * @returns {string} The generated 6-digit OTP as a string.
- */
-const generateOTP = () => {
-    return Math.floor(100000 + Math.random() * 900000).toString();
+const sendOTP = async (email, username, password, role = 'User') => {
+  const code = generateOTP();
+  const normalizedEmail = email.trim().toLowerCase();
+  const html = otpTemplate(code, 5, 'verification');
+
+  await sendMail(normalizedEmail, 'Coursify — Email Verification Code', html);
+
+  await Verification.findOneAndUpdate(
+    { email: normalizedEmail },
+    { $set: { username, password, code, role, createdAt: new Date() } },
+    { upsert: true, new: true }
+  );
 };
 
-/**
- * Orchestrates the OTP process: generates an OTP, sends it via email,
- * and stores it in the database for later verification.
- */
-const sendOTP = async (email, username, password) => {
-    try {
-        const code = generateOTP();
-        const emailHTML = otpTemplate(code);
-        await sendMail(email, "Verification Code", emailHTML);
-        // Store the OTP along with user details temporarily for verification.
-        // We use findOneAndUpdate with upsert to smoothly handle cases where a user
-        // tries to sign up again with the same email before completing verification.
-        await Verification.findOneAndUpdate(
-            { email },
-            { $set: { username, password, code, createdAt: new Date() } },
-            { upsert: true, new: true }
-        );
-    } catch (error) {
-        console.error("Error in sendOTP process: ", error);
-        // Propagate the error to be handled by the global error handler.
-        throw error;
-    }
+const resendVerificationOTP = async (email, role = 'User') => {
+  const normalizedEmail = email.trim().toLowerCase();
+  const existing = await Verification.findOne({ email: normalizedEmail });
+  if (!existing || (existing.role && existing.role !== role)) {
+    return null;
+  }
+
+  const code = generateOTP();
+  const html = otpTemplate(code, 5, 'verification');
+  await sendMail(normalizedEmail, 'Coursify — New Verification Code', html);
+
+  existing.code = code;
+  existing.createdAt = new Date();
+  await existing.save();
+  return existing;
 };
 
-/**
- * Middleware to verify an OTP provided by a user.
- * Note: This is not currently used in the main authentication flow but is available.
- */
-const verifyOTP = async (req, res, next) => {
-    try {
-        const { email, code } = req.body;
-        const verification = await Verification.findOne({ email, code });
-        if (!verification) {
-            return res.status(400).json({ error: "Invalid OTP" });
-        }
-        // Attach verification data to the request for potential use in subsequent handlers.
-        req.verification = verification;
-        next();
-    } catch (error) {
-        console.error("Error in verifyOTP middleware: ", error);
-        res.status(500).json({ error: "Internal server error" });
-    }
+const sendPasswordResetOTP = async (email, role = 'User') => {
+  const normalizedEmail = email.trim().toLowerCase();
+  const code = generateOTP();
+  const html = otpTemplate(code, 10, 'reset');
+
+  await sendMail(normalizedEmail, 'Coursify — Password Reset Code', html);
+
+  await PasswordReset.findOneAndUpdate(
+    { email: normalizedEmail, role },
+    { $set: { code, createdAt: new Date() } },
+    { upsert: true, new: true }
+  );
 };
 
-const sendPasswordResetOTP = async (email) => {
-    try {
-        const { PasswordReset } = require('../database/db'); // dynamically require to avoid circular deps just in case
-        const code = generateOTP();
-        const emailHTML = otpTemplate(code);
-        await sendMail(email, "Password Reset Code", emailHTML);
-        await PasswordReset.create({ email, code });
-    } catch (error) {
-        console.error("Error in sendPasswordResetOTP process: ", error);
-        throw error;
-    }
-};
-
-module.exports = { sendOTP, verifyOTP, sendPasswordResetOTP };
+module.exports = { sendOTP, resendVerificationOTP, sendPasswordResetOTP };

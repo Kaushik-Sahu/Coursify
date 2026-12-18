@@ -1,59 +1,48 @@
-/**
- * @fileoverview Defines the API routes for superadmin-related actions.
- * Base path: /superadmin
- * 
- * SECURITY: There is NO signup or verify endpoint.
- * Superadmins are created ONLY via:
- *   1. The database seed script (root superadmin on startup).
- *   2. The POST /elevate endpoint (by an existing superadmin).
- */
-
 const express = require('express');
 const router = express.Router();
 const superAdminController = require('../Controllers/superAdminController');
 const superAdminAuth = require('../Middlewares/superAdminAuth');
 
-// --- Authentication Routes (Public — no auth needed to login) ---
+// Auth routes (no signup route — created via seed or elevation only)
 router.post('/login', superAdminController.login);
 router.post('/logout', superAdminController.logout);
 router.post('/refresh', superAdminController.refresh);
 router.post('/forgot-password', superAdminController.forgotPassword);
 router.post('/reset-password', superAdminController.resetPassword);
-router.put('/me/preferences', superAdminAuth, superAdminController.updatePreferences);
 
-// --- Protected Routes (SuperAdmin only) ---
+// Profile & preferences
 router.get('/me', superAdminAuth, superAdminController.getMe);
-router.get('/stats', superAdminAuth, superAdminController.getStats);
-router.get('/users', superAdminAuth, superAdminController.getUsers);
-router.get('/creators', superAdminAuth, superAdminController.getCreators);
-router.delete('/user/:id', superAdminAuth, superAdminController.deleteUser);
-router.delete('/creator/:id', superAdminAuth, superAdminController.deleteCreator);
+router.put('/me/preferences', superAdminAuth, superAdminController.updatePreferences);
+router.put('/me/password', superAdminAuth, superAdminController.changePassword);
 
-// --- Elevation Route (SuperAdmin only) ---
+// Stats & elevation
+router.get('/stats', superAdminAuth, superAdminController.getStats);
 router.post('/elevate', superAdminAuth, superAdminController.elevateToSuperAdmin);
 
-// --- Course Management ---
+// User management
+router.get('/users', superAdminAuth, superAdminController.getUsers);
+router.get('/users/:userId', superAdminAuth, superAdminController.getUserDetail);
+router.put('/users/:userId/block', superAdminAuth, superAdminController.toggleBlockUser);
+router.post('/users/:userId/grant-course', superAdminAuth, superAdminController.grantCourseAccess);
+router.delete('/users/:userId/revoke-course/:courseId', superAdminAuth, superAdminController.revokeCourseAccess);
+router.delete('/user/:id', superAdminAuth, superAdminController.deleteUser);
+
+// Creator management
+router.get('/creators', superAdminAuth, superAdminController.getCreators);
+router.get('/creators/:creatorId', superAdminAuth, superAdminController.getCreatorDetail);
+router.put('/creators/:creatorId/block', superAdminAuth, superAdminController.toggleBlockCreator);
+router.delete('/creator/:id', superAdminAuth, superAdminController.deleteCreator);
+
+// Course management (keep /courses/all before parameterized routes)
+router.get('/courses/all', superAdminAuth, superAdminController.getAllCoursesForGrant);
 router.get('/courses', superAdminAuth, superAdminController.getCourses);
 router.delete('/courses/:id', superAdminAuth, superAdminController.deleteCourse);
 
-// --- Report Management Routes (SuperAdmin only) ---
+// Report management
 router.get('/reports', superAdminAuth, superAdminController.getReports);
 router.put('/reports/:id/status', superAdminAuth, superAdminController.updateReportStatus);
 router.post('/reports/:id/email', superAdminAuth, superAdminController.sendReportEmail);
 router.put('/reports/:reportId/video/toggle-block', superAdminAuth, superAdminController.toggleBlockVideo);
 router.delete('/reports/:reportId/video', superAdminAuth, superAdminController.deleteReportedVideo);
-
-// --- Deep User Management ---
-router.get('/users/:userId', superAdminAuth, superAdminController.getUserDetail);
-router.put('/users/:userId/block', superAdminAuth, superAdminController.toggleBlockUser);
-router.post('/users/:userId/grant-course', superAdminAuth, superAdminController.grantCourseAccess);
-router.delete('/users/:userId/revoke-course/:courseId', superAdminAuth, superAdminController.revokeCourseAccess);
-
-// --- Deep Creator Management ---
-router.get('/creators/:creatorId', superAdminAuth, superAdminController.getCreatorDetail);
-router.put('/creators/:creatorId/block', superAdminAuth, superAdminController.toggleBlockCreator);
-
-// --- Global Course Management ---
-router.get('/courses/all', superAdminAuth, superAdminController.getAllCoursesForGrant);
 
 module.exports = router;

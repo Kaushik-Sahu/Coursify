@@ -11,28 +11,18 @@ dotenv.config();
 
 const database = process.env.MONGO_URI;
 
-/**
- * Establishes a connection to the MongoDB database using Mongoose.
- * Exits the application process if the connection fails.
- */
 const connectDB = async () => {
-  try {
-    if (mongoose.connection.readyState >= 1) {
-      return;
-    }
-    await mongoose.connect(database);
-    console.log("Successfully connected to the database.");
-  } catch (error) {
-    console.error("FATAL: Failed to connect to the database", error);
-    process.exit(1);
+  if (mongoose.connection.readyState >= 1) {
+    return;
   }
+  await mongoose.connect(database);
+  console.log("Connected to MongoDB.");
 };
 
-// Zod schema for validating signup request bodies.
 const signupSchema = z.object({
-  username: z.string().min(3, "Username must be at least 3 characters long"),
+  username: z.string().trim().min(3, "Username must be at least 3 characters long").max(30, "Username must be under 30 characters"),
   password: z.string().min(6, "Password must be at least 6 characters long"),
-  email: z.string().email("Invalid email format")
+  email: z.string().trim().toLowerCase().email("Invalid email format")
 });
 
 // --- Mongoose Schemas ---
@@ -108,11 +98,12 @@ courseSchema.index({ title: 1, creator: 1 }, { unique: true });
  */
 
 const verificationSchema = new mongoose.Schema({
-  email: { type: String, required: true, unique: true },
-  username: { type: String, required: true, unique: true },
-  password: { type: String, required: true }, // Stores the hashed password temporarily.
+  email: { type: String, required: true, unique: true, lowercase: true, trim: true },
+  username: { type: String, required: true, trim: true },
+  password: { type: String, required: true },
   code: { type: String, required: true },
-  createdAt: { type: Date, default: Date.now, expires: '2m' } // `expires: '2m'` creates a TTL index that automatically deletes the document after 2 minutes.
+  role: { type: String, enum: ['User', 'Admin'], default: 'User' },
+  createdAt: { type: Date, default: Date.now, expires: 300 }
 });
 
 const superAdminSchema = new mongoose.Schema({
@@ -125,9 +116,10 @@ const superAdminSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 const passwordResetSchema = new mongoose.Schema({
-  email: { type: String, required: true },
+  email: { type: String, required: true, lowercase: true, trim: true },
   code: { type: String, required: true },
-  createdAt: { type: Date, default: Date.now, expires: '10m' } // 10 minutes expiry
+  role: { type: String, enum: ['User', 'Admin', 'SuperAdmin'], default: 'User' },
+  createdAt: { type: Date, default: Date.now, expires: 600 }
 });
 
 const notificationSchema = new mongoose.Schema({

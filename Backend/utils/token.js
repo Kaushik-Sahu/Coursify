@@ -1,19 +1,45 @@
-const jwt = require("jsonwebtoken");
+const jwt = require('jsonwebtoken');
 
-/**
- * Generates JWT access and refresh tokens for a given user.
- * @param {object} user - The user object, typically from the database.
- * @returns {{accessToken: string, refreshToken: string}} An object containing the access and refresh tokens.
- */
-const generateTokens = (user, role) => {
+const REFRESH_COOKIE_MAX_AGE = 30 * 24 * 60 * 60 * 1000; // 30 days
+
+// Cross-site Vercel deployments need SameSite=None with Secure;
+// local HTTP dev works best with SameSite=Lax and Secure=false.
+function isProdEnv() {
+  return process.env.NODE_ENV === 'production' || process.env.VERCEL === '1';
+}
+
+function getCookieOptions() {
+  const prod = isProdEnv();
+  return {
+    httpOnly: true,
+    secure: prod,
+    sameSite: prod ? 'none' : 'lax',
+    maxAge: REFRESH_COOKIE_MAX_AGE,
+  };
+}
+
+function getClearCookieOptions() {
+  const prod = isProdEnv();
+  return {
+    httpOnly: true,
+    secure: prod,
+    sameSite: prod ? 'none' : 'lax',
+  };
+}
+
+function generateTokens(user, role) {
   const tokenRole = role || user.role;
-  const accessToken = jwt.sign({ id: user._id, role: tokenRole }, process.env.ACCESS_TOKEN_SECRET, {
-    expiresIn: process.env.ACCESS_TOKEN_EXPIRATION,
-  });
-  const refreshToken = jwt.sign({ id: user._id, role: tokenRole }, process.env.REFRESH_TOKEN_SECRET, {
-    expiresIn: process.env.REFRESH_TOKEN_EXPIRATION,
-  });
+  const accessToken = jwt.sign(
+    { id: user._id, role: tokenRole },
+    process.env.ACCESS_TOKEN_SECRET,
+    { expiresIn: process.env.ACCESS_TOKEN_EXPIRATION || '20m' }
+  );
+  const refreshToken = jwt.sign(
+    { id: user._id, role: tokenRole },
+    process.env.REFRESH_TOKEN_SECRET,
+    { expiresIn: process.env.REFRESH_TOKEN_EXPIRATION || '30d' }
+  );
   return { accessToken, refreshToken };
-};
+}
 
-module.exports = { generateTokens };
+module.exports = { generateTokens, getCookieOptions, getClearCookieOptions };

@@ -1,20 +1,32 @@
-const ErrorHandler = require('../utils/ErrorHandler');
-
-/**
- * Express global error handling middleware.
- * This middleware catches all errors passed to `next(err)` and formats them into a consistent JSON response.
- */
 const errorMiddleware = (err, req, res, next) => {
-    err.statusCode = err.statusCode || 500;
-    err.message = err.message || 'Internal Server Error';
+  let statusCode = err.statusCode || 500;
+  let message = err.message || 'Internal Server Error';
 
-    // In a production environment, you might want to log errors to a dedicated service.
-    console.error(`[ERROR] ${err.statusCode} - ${err.message}\n${err.stack}`);
+  if (err.name === 'CastError') {
+    statusCode = 400;
+    message = `Invalid ${err.path || 'identifier'}`;
+  } else if (err.name === 'ValidationError') {
+    statusCode = 400;
+    message = Object.values(err.errors)
+      .map((e) => e.message)
+      .join(', ');
+  } else if (err.code === 11000) {
+    statusCode = 409;
+    const field = Object.keys(err.keyPattern || err.keyValue || {})[0];
+    message = field ? `A record with this ${field} already exists` : 'Duplicate entry';
+  }
 
-    res.status(err.statusCode).json({
-        success: false,
-        error: err.message,
-    });
+  if (statusCode >= 500) {
+    console.error(`[ERROR] ${statusCode} - ${message}\n${err.stack}`);
+  } else {
+    console.warn(`[WARN] ${statusCode} - ${message}`);
+  }
+
+  res.status(statusCode).json({
+    success: false,
+    error: message,
+    ...(err.extra || {}),
+  });
 };
 
 module.exports = errorMiddleware;
