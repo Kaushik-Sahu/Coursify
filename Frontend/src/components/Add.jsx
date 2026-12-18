@@ -1,212 +1,247 @@
-import React, { useState, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import api from '../api';
-
-import { Button } from '../ui/button';
-import { Cross } from '../icons/Cross';
-import { Add } from '../icons/Add';
-import { ImagePlus, Loader2 } from 'lucide-react';
 import axios from 'axios';
+import { Plus, ImagePlus, Loader2, X } from 'lucide-react';
 import { toast } from 'sonner';
+import api from '../api';
+import { getErrorMessage } from '../utils/format';
 
-/**
- * Presentational component for the Add/Edit Course modal.
- * Renders the form fields and action buttons using a React Portal.
- * @param {object} props - The properties passed from the parent AddCourse component.
- * @param {function} props.setIsVisible - Function to control the modal's visibility.
- * @param {string} props.titleText - The title to display at the top of the modal (e.g., "Add Course").
- * @param {function} props.handlePublish - Function to call when Publish/Save as Draft buttons are clicked.
- * @param {React.RefObject} props.titleRef - Ref for the course title input.
- * @param {React.RefObject} props.descriptionRef - Ref for the course description input.
- * @param {React.RefObject} props.priceRef - Ref for the course price input.
- * @param {React.RefObject} props.imageRef - Ref for the course image URL input.
- */
-const Modal = (props) => {
-    const [isUploadingImage, setIsUploadingImage] = useState(false);
+export default function AddCourse({ setCourses }) {
+  const [open, setOpen] = useState(false);
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [price, setPrice] = useState('0');
+  const [image, setImage] = useState('');
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [saving, setSaving] = useState(false);
 
-    const handleImageUpload = async (e) => {
-        const file = e.target.files[0];
-        if (!file) return;
-
-        if (file.size > 10 * 1024 * 1024) {
-            toast.error('Image must be less than 10MB');
-            
-            return;
-        }
-
-        setIsUploadingImage(true);
-        try {
-            const sigResponse = await api.post('/admin/upload-signature', { resourceType: 'image' });
-            const { signature, timestamp, api_key, cloud_name, folder } = sigResponse.data;
-
-            const formData = new FormData();
-            formData.append('file', file);
-            formData.append('api_key', api_key);
-            formData.append('timestamp', timestamp);
-            formData.append('signature', signature);
-            formData.append('folder', folder);
-            formData.append('type', 'authenticated');
-
-            const cloudinaryResponse = await axios.post(
-                `https://api.cloudinary.com/v1_1/${cloud_name}/image/upload`,
-                formData,
-                { headers: { 'Content-Type': 'multipart/form-data' } }
-            );
-
-            if (props.imageRef && props.imageRef.current) {
-                props.imageRef.current.value = cloudinaryResponse.data.secure_url;
-            }
-            toast.success('Thumbnail uploaded!');
-            
-        } catch (err) {
-            console.error(err);
-            toast.error('Failed to upload thumbnail');
-            
-        } finally {
-            setIsUploadingImage(false);
-        }
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e) => {
+      if (e.key === 'Escape' && !saving && !uploadingImage) setOpen(false);
     };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, saving, uploadingImage]);
 
-    return createPortal(
-        <div className='fixed inset-0 bg-slate-900/40 backdrop-blur-md flex items-center justify-center z-50 animate-fade-in' onClick={() => props.setIsVisible(false)}>
-            <div className='glassmorphism bg-white/95 dark:bg-slate-900/95 w-[90%] sm:w-[28rem] rounded-[2.5rem] flex flex-col p-8 relative shadow-2xl border border-white/50 dark:border-slate-800' onClick={(e) => e.stopPropagation()}>
-                <div
-                    className='absolute top-6 right-6 cursor-pointer hover:scale-110 transition p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-350'
-                    onClick={() => props.setIsVisible(false)}
-                >
-                    <Cross />
-                </div>
+  const resetForm = () => {
+    setTitle('');
+    setDescription('');
+    setPrice('0');
+    setImage('');
+  };
 
-                <div className='text-3xl font-bold text-center w-full mb-2 text-slate-800 dark:text-white tracking-tight'>
-                    {props.titleText}
-                </div>
-                <p className='text-sm text-slate-500 dark:text-slate-400 text-center mb-6'>Fill in the course details below. You can publish instantly or save as a draft.</p>
-
-                <div className="flex flex-col gap-4 text-left">
-                    <div>
-                        <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider ml-1">Course Title</label>
-                        <input ref={props.titleRef} type="text" placeholder='e.g. Master React & Tailwind' className='w-full h-12 mt-1 border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50 rounded-xl px-4 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-600' />
-                    </div>
-                    <div>
-                        <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider ml-1">Description</label>
-                        <input ref={props.descriptionRef} type="text" placeholder='e.g. Learn modern components...' className='w-full h-12 mt-1 border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-955/50 rounded-xl px-4 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-600' />
-                    </div>
-                    <div className="grid grid-cols-2 gap-4">
-                        <div>
-                            <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider ml-1">Price (₹)</label>
-                            <input ref={props.priceRef} type="number" placeholder='e.g. 49' className='w-full h-12 mt-1 border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50 rounded-xl px-4 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-600' />
-                        </div>
-                        <div className="col-span-2">
-                            <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider ml-1">Course Thumbnail</label>
-                            <div className="mt-1 flex flex-col sm:flex-row items-center gap-3">
-                                <div className="flex-grow w-full">
-                                    <input ref={props.imageRef} type="text" placeholder='https://... or upload ->' className='w-full h-12 border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50 rounded-xl px-4 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-600' />
-                                </div>
-                                <div className="relative shrink-0 w-full sm:w-auto">
-                                    <input
-                                        type="file"
-                                        accept="image/*"
-                                        onChange={handleImageUpload}
-                                        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                                        disabled={isUploadingImage}
-                                    />
-                                    <button type="button" disabled={isUploadingImage} className={`w-full h-12 px-5 flex items-center justify-center gap-2 rounded-xl font-semibold transition-all ${isUploadingImage ? 'bg-slate-100 text-slate-400 cursor-not-allowed dark:bg-slate-800 dark:text-slate-500' : 'bg-indigo-50 text-indigo-600 hover:bg-indigo-100 dark:bg-indigo-900/30 dark:text-indigo-400 dark:hover:bg-indigo-900/50 border border-indigo-100 dark:border-indigo-800'} cursor-pointer border-0`}>
-                                        {isUploadingImage ? <Loader2 size={18} className="animate-spin" /> : <ImagePlus size={18} />}
-                                        {isUploadingImage ? 'Uploading...' : 'Upload Image'}
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="flex flex-col gap-3 mt-4">
-                        <button
-                            onClick={() => { props.handlePublish(true); props.setIsVisible(false); }}
-                            className="w-full h-12 bg-indigo-600 text-white rounded-xl font-semibold hover:bg-indigo-700 transition-colors shadow-md shadow-indigo-600/20 active:scale-[0.98] border-0 cursor-pointer"
-                        >
-                            Publish Immediately
-                        </button>
-                        <button
-                            onClick={() => { props.handlePublish(false); props.setIsVisible(false); }}
-                            className="w-full h-12 bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl font-semibold transition-colors active:scale-[0.98] border-0 cursor-pointer"
-                        >
-                            Save as Draft
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </div>,
-        document.body
-    );
-};
-
-/**
- * The main logic component for adding a new course.
- * It manages the modal's visibility, form input refs, and handles the API call to create a course.
- * @param {object} props - The properties for the AddCourse component.
- * @param {function} props.setCourses - Function to update the list of courses in the parent component.
- */
-const AddCourse = (props) => {
-    const [isVisible, setIsVisible] = useState(false);
-    const titleRef = useRef(null);
-    const descriptionRef = useRef(null);
-    const priceRef = useRef(null);
-    const imageRef = useRef(null);
-    
-
-    /**
-     * Handles the API call to add a new course.
-     * @param {boolean} isPublished - True if the course should be published immediately, false to save as draft.
-     */
-    async function handleAddCourse(isPublished) {
-        const title = titleRef.current.value;
-        const description = descriptionRef.current.value;
-        const price = priceRef.current.value;
-        const image = imageRef.current.value;
-
-        try {
-            const apiResponse = await api.post(
-                `/admin/courses`,
-                { title, description, price, image, published: isPublished }
-            );
-
-            if (apiResponse.status === 200 || apiResponse.status === 201) {
-                toast.success("Course created successfully");
-                // After successful creation, fetch updated courses to refresh the list.
-                const updatedCourses = await api.get(`/admin/courses`);
-                props.setCourses(updatedCourses.data.courses);
-            }
-        } catch (error) {
-            toast.error("Failed to create course");
-            console.error("Course creation error:", error);
-        }
-
-        setIsVisible(false);
+  const handleImageUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error('Thumbnail must be under 10 MB.');
+      return;
     }
 
-    return (
-        <div className='w-fit h-fit m-5'>
-            <Button
-                variant="primary"
-                onClick={() => setIsVisible(true)}
-                Start={Add}
+    setUploadingImage(true);
+    try {
+      const sigRes = await api.post('/admin/upload-signature', { resourceType: 'image' });
+      const { signature, timestamp, api_key, cloud_name, folder, type } = sigRes.data;
+
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('api_key', api_key);
+      formData.append('timestamp', timestamp);
+      formData.append('signature', signature);
+      formData.append('folder', folder);
+      formData.append('type', type || 'upload');
+
+      const uploadRes = await axios.post(
+        `https://api.cloudinary.com/v1_1/${cloud_name}/image/upload`,
+        formData
+      );
+      setImage(uploadRes.data.secure_url);
+      toast.success('Thumbnail uploaded.');
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to upload thumbnail.'));
+    } finally {
+      setUploadingImage(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleCreate = async (published) => {
+    const trimmedTitle = title.trim();
+    const numericPrice = Number(price);
+
+    if (!trimmedTitle) {
+      toast.error('Please enter a course title.');
+      return;
+    }
+    if (!Number.isFinite(numericPrice) || numericPrice < 0) {
+      toast.error('Price must be 0 or greater.');
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const res = await api.post('/admin/courses', {
+        title: trimmedTitle,
+        description: description.trim(),
+        price: numericPrice,
+        image: image.trim(),
+        published,
+      });
+
+      toast.success(published ? 'Course published!' : 'Course saved as draft.');
+      if (setCourses) {
+        if (res.data.course) {
+          setCourses((prev) => [res.data.course, ...prev]);
+        } else {
+          const updated = await api.get('/admin/courses');
+          setCourses(updated.data.courses || []);
+        }
+      }
+      resetForm();
+      setOpen(false);
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to create course.'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="inline-flex items-center justify-center gap-2 px-5 h-11 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-md shadow-indigo-600/20 transition active:scale-[0.98]"
+      >
+        <Plus size={18} />
+        New Course
+      </button>
+
+      {open &&
+        createPortal(
+          <div
+            className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center z-[100] p-4 animate-fade-in"
+            onClick={() => !saving && !uploadingImage && setOpen(false)}
+          >
+            <div
+              className="w-full max-w-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-7 relative shadow-2xl max-h-[92vh] overflow-y-auto text-left"
+              onClick={(e) => e.stopPropagation()}
             >
-                ADD
-            </Button>
+              <button
+                type="button"
+                disabled={saving || uploadingImage}
+                onClick={() => setOpen(false)}
+                className="absolute top-4 right-4 p-1.5 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                aria-label="Close"
+              >
+                <X size={18} />
+              </button>
 
-            {isVisible && (
-                <Modal
-                    titleText="Add Course"
-                    handlePublish={handleAddCourse}
-                    titleRef={titleRef}
-                    descriptionRef={descriptionRef}
-                    priceRef={priceRef}
-                    imageRef={imageRef}
-                    setIsVisible={setIsVisible}
-                />
-            )}
-        </div>
-    );
-};
+              <h2 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+                Create Course
+              </h2>
+              <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 mb-5">
+                Start with the basics — you can add sections and videos next.
+              </p>
 
-export default AddCourse;
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">
+                    Course Title
+                  </label>
+                  <input
+                    type="text"
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder="e.g. Node.js APIs from Scratch"
+                    autoFocus
+                    className="w-full h-11 border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 rounded-xl px-3.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">
+                    Description
+                  </label>
+                  <textarea
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    rows={3}
+                    placeholder="What will students build or learn in this course?"
+                    className="w-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 rounded-xl p-3 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 resize-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">
+                    Price (₹) — set 0 for free
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={price}
+                    onChange={(e) => setPrice(e.target.value)}
+                    className="w-full h-11 border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 rounded-xl px-3.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">
+                    Thumbnail
+                  </label>
+                  <div className="flex flex-col sm:flex-row gap-2.5">
+                    <input
+                      type="text"
+                      value={image}
+                      onChange={(e) => setImage(e.target.value)}
+                      placeholder="Paste image URL or upload"
+                      className="flex-1 h-11 border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 rounded-xl px-3.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
+                    />
+                    <label className="relative shrink-0 h-11 px-4 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer transition">
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleImageUpload}
+                        disabled={uploadingImage}
+                        className="sr-only"
+                      />
+                      {uploadingImage ? <Loader2 size={15} className="animate-spin" /> : <ImagePlus size={15} />}
+                      {uploadingImage ? 'Uploading...' : 'Upload'}
+                    </label>
+                  </div>
+                  {image && (
+                    <div className="mt-2.5 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 aspect-video max-h-36 bg-slate-100 dark:bg-slate-950">
+                      <img src={image} alt="Thumbnail preview" className="w-full h-full object-cover" />
+                    </div>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-3">
+                  <button
+                    type="button"
+                    disabled={saving || uploadingImage}
+                    onClick={() => handleCreate(false)}
+                    className="h-11 rounded-xl text-sm font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition disabled:opacity-50"
+                  >
+                    Save as Draft
+                  </button>
+                  <button
+                    type="button"
+                    disabled={saving || uploadingImage}
+                    onClick={() => handleCreate(true)}
+                    className="h-11 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-md shadow-indigo-600/20 transition flex items-center justify-center gap-2 disabled:opacity-50"
+                  >
+                    {saving && <Loader2 size={15} className="animate-spin" />}
+                    Publish Now
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+    </>
+  );
+}

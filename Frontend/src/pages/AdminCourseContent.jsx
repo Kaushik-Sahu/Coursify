@@ -1,77 +1,42 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { useParams, useNavigate, useLocation } from 'react-router-dom';
-import api from '../api';
+import { useState, useEffect } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { Back } from '../icons/Back';
-import { Cross } from '../icons/Cross';
+import {
+  ChevronLeft,
+  ChevronDown,
+  Plus,
+  Play,
+  Pencil,
+  Trash2,
+  Eye,
+  EyeOff,
+  Upload,
+  Video,
+  FolderOpen,
+  MessageSquare,
+  Loader2,
+  X,
+} from 'lucide-react';
 import { toast } from 'sonner';
-
-// Premium SVG Icons for buttons
-const PlayIcon = () => (
-  <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
-    <path d="M8 5v14l11-7z" />
-  </svg>
-);
-
-const EditIcon = () => (
-  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
-    <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10" />
-  </svg>
-);
-
-const TrashIcon = () => (
-  <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-    <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-  </svg>
-);
-
-const EyeIcon = () => (
-  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
-    <path strokeLinecap="round" strokeLinejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" />
-    <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-  </svg>
-);
-
-const EyeOffIcon = () => (
-  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
-    <path strokeLinecap="round" strokeLinejoin="round" d="M3.98 8.223A10.477 10.477 0 001.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.45 10.45 0 0112 4.5c4.756 0 8.773 3.162 10.065 7.498a10.523 10.523 0 01-4.293 5.774M6.228 6.228L3 3m3.228 3.228l3.65 3.65m7.894 7.894L21 21m-3.228-3.228l-3.65-3.65m0 0a3 3 0 10-4.243-4.243m4.242 4.242L9.88 9.88" />
-  </svg>
-);
+import api from '../api';
+import ConfirmModal from '../components/ConfirmModal';
+import { formatBytes, formatDate, formatDuration, getErrorMessage } from '../utils/format';
 
 export default function AdminCourseContent() {
   const { courseId } = useParams();
   const navigate = useNavigate();
-  const location = useLocation();
 
-  // Page level states
   const [course, setCourse] = useState(null);
   const [sections, setSections] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  
-  // Accordion state
+  const [error, setError] = useState('');
   const [expandedSections, setExpandedSections] = useState({});
 
-  // Modals visibility
   const [showSectionModal, setShowSectionModal] = useState(false);
-  const [showUploadModal, setShowUploadModal] = useState(false);
-  const [showEditModal, setShowEditModal] = useState(false);
-
-  // Video preview playback and comments state
-  const [previewVideo, setPreviewVideo] = useState(null);
-  const [previewSectionId, setPreviewSectionId] = useState(null);
-  const [comments, setComments] = useState([]);
-  const [commentsPage, setCommentsPage] = useState(1);
-  const [hasMoreComments, setHasMoreComments] = useState(true);
-  const [commentsLoading, setCommentsLoading] = useState(false);
-  const [newCommentText, setNewCommentText] = useState('');
-  const [isPlayerFullscreen, setIsPlayerFullscreen] = useState(false);
-  const videoRef = useRef(null);
-
-  // New section form state
   const [newSectionTitle, setNewSectionTitle] = useState('');
+  const [creatingSection, setCreatingSection] = useState(false);
 
-  // Upload video form state
+  const [showUploadModal, setShowUploadModal] = useState(false);
   const [uploadSectionId, setUploadSectionId] = useState(null);
   const [videoTitle, setVideoTitle] = useState('');
   const [videoDescription, setVideoDescription] = useState('');
@@ -79,174 +44,168 @@ export default function AdminCourseContent() {
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
 
-  // Edit video form state
   const [editingVideo, setEditingVideo] = useState(null);
   const [editSectionId, setEditSectionId] = useState(null);
   const [editTitle, setEditTitle] = useState('');
   const [editDescription, setEditDescription] = useState('');
   const [editHidden, setEditHidden] = useState(false);
+  const [savingEdit, setSavingEdit] = useState(false);
 
-  // Fetch course metadata and content sections
-  const fetchContent = async () => {
-    try {
-      const response = await api.get(`/admin/courses/${courseId}/content`);
-      setCourse(response.data.course);
-      setSections(response.data.sections || []);
-    } catch (err) {
-      console.error('Failed to load course content:', err);
-      setError('Failed to fetch course content. Please try again.');
-    } finally {
-      setLoading(false);
-    }
-  };
+  const [confirmState, setConfirmState] = useState(null); // { type: 'section'|'video', sectionId, videoId?, label }
+  const [confirmLoading, setConfirmLoading] = useState(false);
+
+  const [previewVideo, setPreviewVideo] = useState(null);
+  const [previewSectionId, setPreviewSectionId] = useState(null);
+  const [comments, setComments] = useState([]);
+  const [totalComments, setTotalComments] = useState(0);
+  const [commentsPage, setCommentsPage] = useState(1);
+  const [hasMoreComments, setHasMoreComments] = useState(false);
+  const [commentsLoading, setCommentsLoading] = useState(false);
+  const [newCommentText, setNewCommentText] = useState('');
+  const [postingComment, setPostingComment] = useState(false);
+  const [isPlayerFullscreen, setIsPlayerFullscreen] = useState(false);
 
   useEffect(() => {
-    fetchContent();
+    let cancelled = false;
+    api
+      .get(`/admin/courses/${courseId}/content`)
+      .then((res) => {
+        if (cancelled) return;
+        const fetchedSections = res.data.sections || [];
+        setCourse(res.data.course);
+        setSections(fetchedSections);
+        if (fetchedSections.length > 0) {
+          setExpandedSections({ [fetchedSections[0]._id]: true });
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) setError(getErrorMessage(err, 'Failed to fetch course content.'));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [courseId]);
 
-  // Fetch comments when previewVideo changes
   useEffect(() => {
-    if (!previewVideo) {
+    if (!previewVideo || !previewSectionId) {
       setComments([]);
+      setTotalComments(0);
+      setHasMoreComments(false);
       return;
     }
 
-    const fetchComments = async () => {
-      setCommentsLoading(true);
-      try {
-        const response = await api.get(
-          `/admin/courses/${courseId}/sections/${previewSectionId}/videos/${previewVideo._id}/comments?page=1&limit=10`
-        );
-        setComments(response.data.comments || []);
+    let cancelled = false;
+    setCommentsLoading(true);
+    api
+      .get(`/admin/courses/${courseId}/sections/${previewSectionId}/videos/${previewVideo._id}/comments?page=1&limit=10`)
+      .then((res) => {
+        if (cancelled) return;
+        setComments(res.data.comments || []);
+        setTotalComments(res.data.totalComments ?? (res.data.comments || []).length);
         setCommentsPage(1);
-        setHasMoreComments((response.data.comments || []).length >= 10);
-      } catch (err) {
-        console.error('Failed to fetch video comments:', err);
-      } finally {
-        setCommentsLoading(false);
+        setHasMoreComments(Boolean(res.data.hasMore));
+      })
+      .catch((err) => {
+        console.error('Failed to fetch comments:', err);
+      })
+      .finally(() => {
+        if (!cancelled) setCommentsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [previewVideo, previewSectionId, courseId]);
+
+  useEffect(() => {
+    const onFullscreen = () => {
+      setIsPlayerFullscreen(Boolean(document.fullscreenElement || document.webkitFullscreenElement));
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape' && previewVideo && !document.fullscreenElement) {
+        setPreviewVideo(null);
       }
     };
-
-    fetchComments();
-  }, [previewVideo, previewSectionId, courseId]);
+    document.addEventListener('fullscreenchange', onFullscreen);
+    document.addEventListener('webkitfullscreenchange', onFullscreen);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('fullscreenchange', onFullscreen);
+      document.removeEventListener('webkitfullscreenchange', onFullscreen);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [previewVideo]);
 
   const loadMoreComments = async () => {
     if (!hasMoreComments || commentsLoading) return;
     setCommentsLoading(true);
     try {
       const nextPage = commentsPage + 1;
-      const response = await api.get(
+      const res = await api.get(
         `/admin/courses/${courseId}/sections/${previewSectionId}/videos/${previewVideo._id}/comments?page=${nextPage}&limit=10`
       );
-      const newComments = response.data.comments || [];
-      if (newComments.length === 0) {
-        setHasMoreComments(false);
-      } else {
-        setComments(prev => [...prev, ...newComments]);
-        setCommentsPage(nextPage);
-        if (newComments.length < 10) setHasMoreComments(false);
-      }
-    } catch (err) {
-      console.error('Failed to load more comments:', err);
+      setComments((prev) => [...prev, ...(res.data.comments || [])]);
+      setCommentsPage(nextPage);
+      setHasMoreComments(Boolean(res.data.hasMore));
+    } catch {
+      toast.error('Failed to load more comments.');
     } finally {
       setCommentsLoading(false);
     }
   };
 
-  // Fullscreen change listener
-  useEffect(() => {
-    const handleFullscreenChange = () => {
-      const isFullscreen = !!(
-        document.fullscreenElement ||
-        document.webkitFullscreenElement ||
-        document.mozFullScreenElement ||
-        document.msFullscreenElement
-      );
-      setIsPlayerFullscreen(isFullscreen);
-    };
-
-    document.addEventListener('fullscreenchange', handleFullscreenChange);
-    document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
-    document.addEventListener('mozfullscreenchange', handleFullscreenChange);
-    document.addEventListener('msfullscreenchange', handleFullscreenChange);
-
-    return () => {
-      document.removeEventListener('fullscreenchange', handleFullscreenChange);
-      document.removeEventListener('webkitfullscreenchange', handleFullscreenChange);
-      document.removeEventListener('mozfullscreenchange', handleFullscreenChange);
-      document.removeEventListener('msfullscreenchange', handleFullscreenChange);
-    };
-  }, []);
-
   const handleAddComment = async (e) => {
     e.preventDefault();
-    if (!newCommentText.trim() || !previewVideo) return;
+    const text = newCommentText.trim();
+    if (!text || !previewVideo || postingComment) return;
 
+    setPostingComment(true);
     try {
-      const response = await api.post(
+      const res = await api.post(
         `/admin/courses/${courseId}/sections/${previewSectionId}/videos/${previewVideo._id}/comments`,
-        { text: newCommentText }
+        { text }
       );
-      setComments([response.data.comment, ...comments]);
+      const created = res.data.comment;
+      setComments((prev) => {
+        if (prev.length > 0 && ['Admin', 'SuperAdmin'].includes(prev[0].userModel)) {
+          return [prev[0], created, ...prev.slice(1)];
+        }
+        return [created, ...prev];
+      });
+      setTotalComments((c) => c + 1);
       setNewCommentText('');
     } catch (err) {
-      console.error('Failed to post comment:', err);
-      toast.error('Failed to post comment. Please try again.');
+      toast.error(getErrorMessage(err, 'Failed to post comment.'));
+    } finally {
+      setPostingComment(false);
     }
   };
-
-
-
-  // ═══════════════════════════════════════════════════
-  // SECTION CRUD OPERATIONS
-  // ═══════════════════════════════════════════════════
 
   const handleCreateSection = async (e) => {
     e.preventDefault();
     if (!newSectionTitle.trim()) return;
 
+    setCreatingSection(true);
     try {
-      const response = await api.post(`/admin/courses/${courseId}/sections`, {
-        title: newSectionTitle
+      const res = await api.post(`/admin/courses/${courseId}/sections`, {
+        title: newSectionTitle.trim(),
       });
-      setSections([...sections, { ...response.data.section, videos: [] }]);
+      const created = { ...res.data.section, videos: [] };
+      setSections((prev) => [...prev, created]);
+      setExpandedSections((prev) => ({ ...prev, [created._id]: true }));
       setNewSectionTitle('');
       setShowSectionModal(false);
-      toast.success('Section created successfully');
-      
-      // Auto expand newly created section
-      setExpandedSections(prev => ({ ...prev, [response.data.section._id]: true }));
+      toast.success('Section created.');
     } catch (err) {
-      console.error(err);
-      toast.error('Failed to create section');
+      toast.error(getErrorMessage(err, 'Failed to create section.'));
+    } finally {
+      setCreatingSection(false);
     }
   };
-
-  const handleDeleteSection = async (sectionId) => {
-    if (!window.confirm('Are you sure you want to delete this section? All videos inside it will be permanently deleted.')) {
-      return;
-    }
-
-    try {
-      await api.delete(`/admin/courses/${courseId}/sections/${sectionId}`);
-      setSections(sections.filter(sec => sec._id !== sectionId));
-      toast.success('Section deleted successfully');
-    } catch (err) {
-      console.error(err);
-      toast.error('Failed to delete section');
-    }
-  };
-
-  const toggleSection = (sectionId) => {
-    setExpandedSections(prev => ({
-      ...prev,
-      [sectionId]: !prev[sectionId]
-    }));
-  };
-
-  // ═══════════════════════════════════════════════════
-  // VIDEO DIRECT UPLOAD & STAGING
-  // ═══════════════════════════════════════════════════
 
   const openUploadModal = (sectionId) => {
     setUploadSectionId(sectionId);
@@ -261,7 +220,7 @@ export default function AdminCourseContent() {
   const handleVideoUpload = async (e) => {
     e.preventDefault();
     if (!videoFile || !videoTitle.trim()) {
-      toast.error('Please provide a video file and a title.');
+      toast.error('Please provide a video title and file.');
       return;
     }
 
@@ -269,27 +228,13 @@ export default function AdminCourseContent() {
     setUploadProgress(0);
 
     try {
-      // Step 1: Request signature from backend
-      const signatureResponse = await api.post('/admin/upload-signature', {
-        resourceType: 'video'
-      });
+      const sigRes = await api.post('/admin/upload-signature', { resourceType: 'video' });
+      const { signature, timestamp, type, api_key, cloud_name, folder, max_file_size } = sigRes.data;
 
-      const {
-        signature,
-        timestamp,
-        type,
-        api_key,
-        cloud_name,
-        folder,
-        max_file_size
-      } = signatureResponse.data;
-
-      // Validate file size locally
       if (videoFile.size > max_file_size) {
-        throw new Error(`File is too large. Maximum size allowed is ${Math.round(max_file_size / (1024 * 1024))}MB.`);
+        throw new Error(`File exceeds maximum size of ${Math.round(max_file_size / (1024 * 1024))} MB.`);
       }
 
-      // Step 2: Upload directly to Cloudinary
       const formData = new FormData();
       formData.append('file', videoFile);
       formData.append('api_key', api_key);
@@ -297,374 +242,372 @@ export default function AdminCourseContent() {
       formData.append('signature', signature);
       formData.append('folder', folder);
       formData.append('type', type);
-      formData.append('eager', 'sp_auto'); // Required for streaming support
+      formData.append('eager', 'sp_auto');
 
-      const cloudinaryResponse = await axios.post(
+      const uploadRes = await axios.post(
         `https://api.cloudinary.com/v1_1/${cloud_name}/video/upload`,
         formData,
         {
-          headers: { 'Content-Type': 'multipart/form-data' },
-          onUploadProgress: (progressEvent) => {
-            const percentCompleted = Math.round((progressEvent.loaded * 100) / progressEvent.total);
-            setUploadProgress(percentCompleted);
-          }
+          onUploadProgress: (evt) => {
+            if (evt.total) setUploadProgress(Math.round((evt.loaded * 100) / evt.total));
+          },
         }
       );
 
-      const { public_id, secure_url, bytes, duration } = cloudinaryResponse.data;
+      const { public_id, bytes, duration } = uploadRes.data;
 
-      // Step 3: Send video metadata to backend
-      const saveResponse = await api.post(`/admin/courses/${courseId}/sections/${uploadSectionId}/videos`, {
-        publicId: public_id,
-        title: videoTitle,
-        description: videoDescription,
-        bytes,
-        duration: Math.round(duration || 0)
-      });
-
-      // Update sections in state
-      setSections(sections.map(sec => {
-        if (sec._id === uploadSectionId) {
-          return {
-            ...sec,
-            videos: [...(sec.videos || []), saveResponse.data.video]
-          };
+      const saveRes = await api.post(
+        `/admin/courses/${courseId}/sections/${uploadSectionId}/videos`,
+        {
+          publicId: public_id,
+          title: videoTitle.trim(),
+          description: videoDescription.trim(),
+          bytes,
+          duration: Math.round(duration || 0),
         }
-        return sec;
-      }));
+      );
+
+      setSections((prev) =>
+        prev.map((sec) =>
+          sec._id === uploadSectionId
+            ? { ...sec, videos: [...(sec.videos || []), saveRes.data.video] }
+            : sec
+        )
+      );
 
       setShowUploadModal(false);
-      toast.success('Video uploaded and processed successfully!');
+      toast.success('Video uploaded and ready to preview!');
     } catch (err) {
-      console.error(err);
-      const errMsg = err.response?.data?.message || err.message || 'Failed to upload video.';
-      toast.error(errMsg);
+      toast.error(getErrorMessage(err, 'Failed to upload video.'));
     } finally {
       setUploading(false);
     }
   };
-
-  // ═══════════════════════════════════════════════════
-  // VIDEO CRUD & VISIBILITY
-  // ═══════════════════════════════════════════════════
 
   const openEditModal = (sectionId, video) => {
     setEditingVideo(video);
     setEditSectionId(sectionId);
     setEditTitle(video.title);
     setEditDescription(video.description || '');
-    setEditHidden(video.hidden || false);
-    setShowEditModal(true);
+    setEditHidden(Boolean(video.hidden));
   };
 
   const handleUpdateVideo = async (e) => {
     e.preventDefault();
-    if (!editTitle.trim()) return;
+    if (!editTitle.trim() || !editingVideo) return;
 
+    setSavingEdit(true);
     try {
-      const response = await api.put(
+      const res = await api.put(
         `/admin/courses/${courseId}/sections/${editSectionId}/videos/${editingVideo._id}`,
         {
-          title: editTitle,
-          description: editDescription,
-          hidden: editHidden
+          title: editTitle.trim(),
+          description: editDescription.trim(),
+          hidden: editHidden,
         }
       );
-
-      // Update video in sections state
-      setSections(sections.map(sec => {
-        if (sec._id === editSectionId) {
-          return {
-            ...sec,
-            videos: sec.videos.map(vid => 
-              vid._id === editingVideo._id ? response.data.video : vid
-            )
-          };
-        }
-        return sec;
-      }));
-
-      setShowEditModal(false);
-      toast.success('Video updated successfully');
+      setSections((prev) =>
+        prev.map((sec) =>
+          sec._id === editSectionId
+            ? {
+                ...sec,
+                videos: sec.videos.map((v) =>
+                  v._id === editingVideo._id ? res.data.video : v
+                ),
+              }
+            : sec
+        )
+      );
+      setEditingVideo(null);
+      toast.success('Lesson updated.');
     } catch (err) {
-      console.error(err);
-      toast.error('Failed to update video details');
+      toast.error(getErrorMessage(err, 'Failed to update lesson.'));
+    } finally {
+      setSavingEdit(false);
     }
   };
 
   const handleToggleHideVideo = async (sectionId, video) => {
     try {
-      const newHiddenState = !video.hidden;
-      const response = await api.put(
+      const res = await api.put(
         `/admin/courses/${courseId}/sections/${sectionId}/videos/${video._id}`,
-        {
-          hidden: newHiddenState
-        }
+        { hidden: !video.hidden }
       );
-
-      // Update sections in state
-      setSections(sections.map(sec => {
-        if (sec._id === sectionId) {
-          return {
-            ...sec,
-            videos: sec.videos.map(vid => 
-              vid._id === video._id ? response.data.video : vid
-            )
-          };
-        }
-        return sec;
-      }));
-
-      toast.success(newHiddenState ? 'Video hidden from students' : 'Video is now visible to students');
+      setSections((prev) =>
+        prev.map((sec) =>
+          sec._id === sectionId
+            ? {
+                ...sec,
+                videos: sec.videos.map((v) => (v._id === video._id ? res.data.video : v)),
+              }
+            : sec
+        )
+      );
+      toast.success(!video.hidden ? 'Lesson hidden from students.' : 'Lesson is visible to students.');
     } catch (err) {
-      console.error(err);
-      toast.error('Failed to update visibility state');
+      toast.error(getErrorMessage(err, 'Failed to update visibility.'));
     }
   };
 
-  const handleDeleteVideo = async (sectionId, videoId) => {
-    if (!window.confirm('Are you sure you want to delete this video? This deletes it from the cloud storage as well.')) {
-      return;
-    }
-
+  const handleConfirmDelete = async () => {
+    if (!confirmState) return;
+    setConfirmLoading(true);
     try {
-      await api.delete(`/admin/courses/${courseId}/sections/${sectionId}/videos/${videoId}`);
-      
-      // Update state
-      setSections(sections.map(sec => {
-        if (sec._id === sectionId) {
-          return {
-            ...sec,
-            videos: sec.videos.filter(vid => vid._id !== videoId)
-          };
-        }
-        return sec;
-      }));
-
-      toast.success('Video deleted successfully');
+      if (confirmState.type === 'section') {
+        await api.delete(`/admin/courses/${courseId}/sections/${confirmState.sectionId}`);
+        setSections((prev) => prev.filter((s) => s._id !== confirmState.sectionId));
+        toast.success('Section deleted.');
+      } else {
+        await api.delete(
+          `/admin/courses/${courseId}/sections/${confirmState.sectionId}/videos/${confirmState.videoId}`
+        );
+        setSections((prev) =>
+          prev.map((s) =>
+            s._id === confirmState.sectionId
+              ? { ...s, videos: s.videos.filter((v) => v._id !== confirmState.videoId) }
+              : s
+          )
+        );
+        toast.success('Video deleted.');
+      }
+      setConfirmState(null);
     } catch (err) {
-      console.error(err);
-      toast.error('Failed to delete video');
+      toast.error(getErrorMessage(err, `Failed to delete ${confirmState.type}.`));
+    } finally {
+      setConfirmLoading(false);
     }
   };
 
-  // Helpers
-  const formatSize = (bytes) => {
-    if (!bytes) return '0 Bytes';
-    const k = 1024;
-    const dm = 2;
-    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
-  };
-
-  const formatDuration = (seconds) => {
-    if (!seconds) return '0m 0s';
-    const hrs = Math.floor(seconds / 3600);
-    const mins = Math.floor((seconds % 3600) / 60);
-    const secs = seconds % 60;
-    
-    let result = '';
-    if (hrs > 0) result += `${hrs}h `;
-    if (mins > 0 || hrs > 0) result += `${mins}m `;
-    result += `${secs}s`;
-    return result;
-  };
+  const totalVideos = sections.reduce((sum, s) => sum + (s.videos?.length || 0), 0);
+  const totalDuration = sections.reduce(
+    (sum, s) => sum + (s.videos || []).reduce((vSum, v) => vSum + (v.duration || 0), 0),
+    0
+  );
 
   if (loading) {
-    return <div className="text-center py-20 text-slate-500">Loading course manager...</div>;
+    return (
+      <div className="flex items-center justify-center py-24 text-sm text-slate-500 gap-2">
+        <Loader2 size={18} className="animate-spin text-indigo-600" />
+        Loading course content...
+      </div>
+    );
   }
 
   if (error) {
-    return <div className="text-center py-20 text-red-500">{error}</div>;
+    return <div className="text-center py-24 text-rose-600 dark:text-rose-400 text-sm">{error}</div>;
   }
 
   return (
-    <div className="min-h-screen bg-transparent pb-16 animate-fade-in text-left">
-      {/* Dynamic Header */}
-      <div className="bg-white dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 py-8 px-4 sm:px-6 lg:px-8 mb-8 relative overflow-hidden">
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-full max-w-4xl -z-10 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-indigo-100/40 via-purple-50/20 to-transparent dark:from-indigo-900/10 dark:via-transparent"></div>
-        <div className="max-w-7xl mx-auto flex items-center justify-between relative z-10">
-          <div className="flex items-center gap-4">
-            <button 
+    <div className="min-h-screen pb-16 animate-fade-in text-left">
+      <div className="bg-white dark:bg-slate-950 border-b border-slate-200/80 dark:border-slate-800 py-7 px-5 sm:px-8 mb-8">
+        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
               onClick={() => navigate('/admin/your-courses')}
-              className="p-2.5 bg-slate-100 dark:bg-slate-900 hover:bg-slate-200/80 dark:hover:bg-slate-800 rounded-full transition text-slate-600 dark:text-slate-400 active:scale-95 cursor-pointer border-0 flex items-center justify-center"
+              className="p-2 bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 rounded-xl text-slate-600 dark:text-slate-300 transition shrink-0"
             >
-              <Back />
+              <ChevronLeft size={18} />
             </button>
-            <div>
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-                Manage <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 to-purple-600">{course?.title || 'Course Content'}</span>
+            <div className="min-w-0">
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight truncate">
+                {course?.title || 'Course Content'}
               </h1>
-              <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Organize your lessons, upload videos directly, and configure public visibility states.</p>
+              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+                {sections.length} section{sections.length === 1 ? '' : 's'} · {totalVideos} lesson
+                {totalVideos === 1 ? '' : 's'}
+                {totalDuration > 0 ? ` · ${formatDuration(totalDuration)}` : ''}
+              </p>
             </div>
           </div>
 
-          <button 
+          <button
+            type="button"
             onClick={() => setShowSectionModal(true)}
-            className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-full transition active:scale-95 border-0 cursor-pointer shadow-md shadow-indigo-600/20"
+            className="inline-flex items-center justify-center gap-2 px-4 h-10 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl shadow-md shadow-indigo-600/20 transition shrink-0"
           >
-            + Create Section
+            <Plus size={16} /> New Section
           </button>
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="max-w-6xl mx-auto px-5 sm:px-8">
         {sections.length === 0 ? (
-          <div className="text-center py-20 bg-white/80 dark:bg-slate-950/80 backdrop-blur-md rounded-3xl border border-slate-200/60 dark:border-slate-800 p-8 shadow-sm">
-            <div className="w-16 h-16 bg-slate-100 dark:bg-slate-900 rounded-full flex items-center justify-center mx-auto mb-4">
-              <span className="text-2xl">📁</span>
+          <div className="text-center py-16 px-6 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 max-w-lg mx-auto">
+            <div className="w-14 h-14 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 rounded-2xl flex items-center justify-center mx-auto mb-4">
+              <FolderOpen size={26} />
             </div>
-            <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-2">No sections created yet</h3>
-            <p className="text-slate-500 dark:text-slate-400 mb-6 max-w-md mx-auto">Create sections to start structuring your course topics. You can then upload video lessons within each section.</p>
-            <button 
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1">
+              No sections yet
+            </h3>
+            <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">
+              Create your first section to start organizing and uploading video lessons.
+            </p>
+            <button
+              type="button"
               onClick={() => setShowSectionModal(true)}
-              className="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl border-0 cursor-pointer shadow-sm"
+              className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl transition"
             >
-              Create Your First Section
+              Create First Section
             </button>
           </div>
         ) : (
-          <div className="flex flex-col gap-4">
+          <div className="space-y-4">
             {sections.map((section, idx) => {
-              const isExpanded = !!expandedSections[section._id];
+              const isExpanded = Boolean(expandedSections[section._id]);
               return (
-                <div key={section._id} className="bg-white dark:bg-slate-950 rounded-2xl border border-slate-200/70 dark:border-slate-800 shadow-sm overflow-hidden transition-all duration-300">
-                  {/* Section Title Header Accordion */}
-                  <div 
-                    onClick={() => toggleSection(section._id)}
-                    className="flex justify-between items-center p-5 cursor-pointer bg-slate-50/50 hover:bg-slate-50 dark:bg-slate-900/30 dark:hover:bg-slate-900/50 transition-colors select-none"
+                <div
+                  key={section._id}
+                  className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 overflow-hidden shadow-sm"
+                >
+                  <div
+                    onClick={() =>
+                      setExpandedSections((prev) => ({ ...prev, [section._id]: !prev[section._id] }))
+                    }
+                    className="flex items-center justify-between gap-3 p-4 sm:p-5 bg-slate-50/70 dark:bg-slate-950/40 hover:bg-slate-100/70 dark:hover:bg-slate-800/40 cursor-pointer transition select-none"
                   >
-                    <div className="flex items-center gap-3">
-                      <span className="text-slate-400 dark:text-slate-500 text-sm font-semibold w-6">#{idx + 1}</span>
-                      <h2 className="text-lg font-bold text-slate-800 dark:text-slate-200">{section.title}</h2>
-                      <span className="text-xs bg-slate-100 dark:bg-slate-900 text-slate-500 dark:text-slate-400 px-2 py-0.5 rounded-full font-medium">
-                        {section.videos?.length || 0} Lesson{(section.videos?.length !== 1) ? 's' : ''}
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="text-xs font-bold text-slate-400 w-6 shrink-0">
+                        {String(idx + 1).padStart(2, '0')}
                       </span>
+                      <div className="min-w-0">
+                        <h2 className="text-base font-bold text-slate-900 dark:text-white truncate">
+                          {section.title}
+                        </h2>
+                        <span className="text-xs text-slate-500 dark:text-slate-400">
+                          {section.videos?.length || 0} lesson{section.videos?.length === 1 ? '' : 's'}
+                        </span>
+                      </div>
                     </div>
 
-                    <div className="flex items-center gap-4" onClick={e => e.stopPropagation()}>
-                      <button 
+                    <div className="flex items-center gap-2 shrink-0" onClick={(e) => e.stopPropagation()}>
+                      <button
+                        type="button"
                         onClick={() => openUploadModal(section._id)}
-                        className="text-xs px-3 py-1.5 bg-slate-100 hover:bg-indigo-50 dark:bg-slate-905 dark:hover:bg-indigo-950/20 text-slate-600 hover:text-indigo-600 dark:text-slate-400 dark:hover:text-indigo-400 rounded-lg border-0 cursor-pointer transition font-medium"
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition"
                       >
-                        📤 Add Video
+                        <Upload size={13} /> <span className="hidden sm:inline">Add Video</span>
                       </button>
-                      <button 
-                        onClick={() => handleDeleteSection(section._id)}
-                        className="p-1.5 bg-transparent hover:bg-red-50 dark:hover:bg-red-950/20 text-slate-400 hover:text-red-500 dark:text-slate-600 dark:hover:text-red-400 rounded-lg border-0 cursor-pointer transition"
-                        title="Delete Section"
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setConfirmState({
+                            type: 'section',
+                            sectionId: section._id,
+                            label: section.title,
+                          })
+                        }
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition"
+                        title="Delete section"
                       >
-                        🗑️
+                        <Trash2 size={15} />
                       </button>
-                      <button 
-                        onClick={() => toggleSection(section._id)}
-                        className={`text-slate-400 transition-transform duration-300 font-bold ${isExpanded ? 'rotate-180' : ''} border-0 bg-transparent cursor-pointer text-lg p-1`}
-                      >
-                        ▼
-                      </button>
+                      <ChevronDown
+                        size={17}
+                        onClick={() =>
+                          setExpandedSections((prev) => ({
+                            ...prev,
+                            [section._id]: !prev[section._id],
+                          }))
+                        }
+                        className={`text-slate-400 transition-transform cursor-pointer ${
+                          isExpanded ? 'rotate-180' : ''
+                        }`}
+                      />
                     </div>
                   </div>
 
-                  {/* Accordion Content (Lazy loaded/rendered only when expanded) */}
                   {isExpanded && (
-                    <div className="p-6 border-t border-slate-100 dark:border-slate-900 bg-white dark:bg-slate-950 animate-slide-down">
-                      {(!section.videos || section.videos.length === 0) ? (
-                        <div className="text-center py-8 text-slate-400 dark:text-slate-500 text-sm">
-                          No videos in this section yet. Click <span className="font-semibold text-slate-600 dark:text-slate-350">"Add Video"</span> to upload your first lesson.
+                    <div className="p-4 sm:p-5 border-t border-slate-100 dark:border-slate-800 space-y-3">
+                      {!section.videos?.length ? (
+                        <div className="text-center py-8 text-sm text-slate-500 dark:text-slate-400">
+                          No videos in this section yet. Click &ldquo;Add Video&rdquo; to upload one.
                         </div>
                       ) : (
-                        <div className="flex flex-col gap-4">
-                          {section.videos.map((video) => (
-                            <div 
-                              key={video._id} 
-                              className={`flex flex-col md:flex-row items-start md:items-center justify-between p-4 rounded-xl border transition-all ${
-                                video.hidden 
-                                  ? 'bg-slate-50/60 dark:bg-slate-900/10 border-slate-100 dark:border-slate-900 opacity-75' 
-                                  : 'bg-white dark:bg-slate-900/20 border-slate-100 dark:border-slate-800/80 hover:border-slate-200 dark:hover:border-slate-750'
-                              }`}
-                            >
-                              <div className="flex items-start gap-3.5 max-w-2xl">
-                                <div className="p-3 bg-indigo-50 dark:bg-indigo-950/30 text-indigo-600 dark:text-indigo-400 rounded-xl mt-0.5">
-                                  🎬
-                                </div>
-                                <div>
-                                  <div className="flex items-center gap-2.5 flex-wrap">
-                                    <h3 className="font-bold text-slate-800 dark:text-slate-200">{video.title}</h3>
-                                    {video.hidden ? (
-                                      <span className="text-[10px] bg-amber-50 dark:bg-amber-950/20 text-amber-600 dark:text-amber-400 px-2 py-0.5 rounded-full font-bold border border-amber-200/50">
-                                        Hidden
-                                      </span>
-                                    ) : (
-                                      <span className="text-[10px] bg-emerald-50 dark:bg-emerald-950/20 text-emerald-600 dark:text-emerald-400 px-2 py-0.5 rounded-full font-bold border border-emerald-200/50">
-                                        Active
-                                      </span>
-                                    )}
-                                  </div>
-                                  {video.description && (
-                                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-1 leading-relaxed">
-                                      {video.description}
-                                    </p>
-                                  )}
-                                  <div className="flex gap-4 mt-2 text-[11px] text-slate-400 dark:text-slate-500 font-medium">
-                                    <span>⏱️ {formatDuration(video.duration)}</span>
-                                    <span>💾 {formatSize(video.bytes)}</span>
-                                  </div>
-                                </div>
+                        section.videos.map((video) => (
+                          <div
+                            key={video._id}
+                            className={`flex flex-col md:flex-row md:items-center justify-between gap-4 p-4 rounded-xl border transition ${
+                              video.hidden
+                                ? 'bg-slate-50 dark:bg-slate-950/40 border-slate-200/70 dark:border-slate-800 opacity-75'
+                                : 'bg-white dark:bg-slate-950/20 border-slate-200/70 dark:border-slate-800'
+                            }`}
+                          >
+                            <div className="flex items-start gap-3 min-w-0">
+                              <div className="p-2.5 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 rounded-xl shrink-0">
+                                <Video size={17} />
                               </div>
-
-                              <div className="flex items-center gap-2.5 mt-4 md:mt-0 self-end md:self-auto flex-wrap">
-                                {/* Play/Preview button */}
-                                <button 
-                                  onClick={() => { setPreviewVideo(video); setPreviewSectionId(section._id); }}
-                                  className="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-755 text-white rounded-lg text-xs font-bold border-0 cursor-pointer transition flex items-center gap-1.5 shadow-sm shadow-indigo-600/10 active:scale-[0.98]"
-                                  title="Play Video"
-                                >
-                                  <PlayIcon /> Play
-                                </button>
-
-                                {/* Toggle visibility */}
-                                <button 
-                                  onClick={() => handleToggleHideVideo(section._id, video)}
-                                  className={`px-3.5 py-1.5 rounded-lg text-xs font-bold border cursor-pointer transition flex items-center gap-1.5 active:scale-[0.98] ${
-                                    video.hidden 
-                                      ? 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-900 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800' 
-                                      : 'bg-amber-50 hover:bg-amber-100/80 text-amber-700 dark:bg-amber-950/20 dark:hover:bg-amber-950/40 border-amber-200/40 dark:border-amber-900/40'
-                                  }`}
-                                  title={video.hidden ? 'Show to Students' : 'Hide from Students'}
-                                >
-                                  {video.hidden ? (
-                                    <>
-                                      <EyeIcon /> Show
-                                    </>
-                                  ) : (
-                                    <>
-                                      <EyeOffIcon /> Hide
-                                    </>
-                                  )}
-                                </button>
-
-                                {/* Edit metadata */}
-                                <button 
-                                  onClick={() => openEditModal(section._id, video)}
-                                  className="px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-900 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-lg text-xs font-bold border border-slate-200 dark:border-slate-800 cursor-pointer transition flex items-center gap-1.5 active:scale-[0.98]"
-                                  title="Edit Video details"
-                                >
-                                  <EditIcon /> Edit
-                                </button>
-
-                                {/* Delete video */}
-                                <button 
-                                  onClick={() => handleDeleteVideo(section._id, video._id)}
-                                  className="p-2 bg-slate-50 hover:bg-red-50 dark:bg-slate-900 dark:hover:bg-red-950/30 text-slate-400 hover:text-red-500 dark:text-slate-600 dark:hover:text-red-400 rounded-lg border border-transparent hover:border-red-200 dark:hover:border-red-900/50 cursor-pointer transition flex items-center justify-center active:scale-[0.98]"
-                                  title="Delete Video"
-                                >
-                                  <TrashIcon />
-                                </button>
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                                    {video.title}
+                                  </h3>
+                                  <span
+                                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                      video.hidden
+                                        ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300'
+                                        : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
+                                    }`}
+                                  >
+                                    {video.hidden ? 'Hidden' : 'Visible'}
+                                  </span>
+                                </div>
+                                {video.description && (
+                                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-1">
+                                    {video.description}
+                                  </p>
+                                )}
+                                <div className="flex items-center gap-3 mt-1.5 text-[11px] text-slate-400">
+                                  <span>{formatDuration(video.duration)}</span>
+                                  <span>{formatBytes(video.bytes)}</span>
+                                </div>
                               </div>
                             </div>
-                          ))}
-                        </div>
+
+                            <div className="flex items-center gap-2 flex-wrap shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setPreviewVideo(video);
+                                  setPreviewSectionId(section._id);
+                                }}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold transition"
+                              >
+                                <Play size={12} /> Play
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleToggleHideVideo(section._id, video)}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg text-xs font-semibold transition"
+                              >
+                                {video.hidden ? <Eye size={13} /> : <EyeOff size={13} />}
+                                {video.hidden ? 'Show' : 'Hide'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => openEditModal(section._id, video)}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg text-xs font-semibold transition"
+                              >
+                                <Pencil size={12} /> Edit
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setConfirmState({
+                                    type: 'video',
+                                    sectionId: section._id,
+                                    videoId: video._id,
+                                    label: video.title,
+                                  })
+                                }
+                                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition"
+                                title="Delete video"
+                              >
+                                <Trash2 size={15} />
+                              </button>
+                            </div>
+                          </div>
+                        ))
                       )}
                     </div>
                   )}
@@ -675,48 +618,52 @@ export default function AdminCourseContent() {
         )}
       </div>
 
-      {/* ═══════════════════════════════════════════════════
-          MODAL: CREATE SECTION
-          ═══════════════════════════════════════════════════ */}
+      {/* Create Section Modal */}
       {showSectionModal && (
-        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-md flex items-center justify-center z-50 animate-fade-in" onClick={() => setShowSectionModal(false)}>
-          <div className="glassmorphism bg-white/95 dark:bg-slate-900/95 w-[90%] sm:w-[26rem] rounded-3xl flex flex-col p-6 relative shadow-2xl border border-white/50 dark:border-slate-800" onClick={e => e.stopPropagation()}>
-            <button 
-              className="absolute top-5 right-5 cursor-pointer hover:scale-110 transition p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full text-slate-400 dark:text-slate-500 border-0 bg-transparent flex items-center justify-center"
+        <div
+          className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-fade-in"
+          onClick={() => !creatingSection && setShowSectionModal(false)}
+        >
+          <div
+            className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 relative shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
               onClick={() => setShowSectionModal(false)}
+              className="absolute top-4 right-4 p-1.5 rounded-full text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
             >
-              <Cross />
+              <X size={18} />
             </button>
-            <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2 tracking-tight">Create Section</h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mb-5">Give a title for the section/module. You can add video contents under it.</p>
-            
-            <form onSubmit={handleCreateSection} className="flex flex-col gap-4">
-              <div>
-                <label className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest ml-1">Section Title</label>
-                <input 
-                  type="text" 
-                  value={newSectionTitle}
-                  onChange={e => setNewSectionTitle(e.target.value)}
-                  placeholder="e.g. Getting Started with React" 
-                  className="w-full h-11 mt-1 border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50 rounded-xl px-3.5 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all text-slate-800 dark:text-slate-100 text-sm font-medium"
-                  required
-                  autoFocus
-                />
-              </div>
-
-              <div className="flex gap-3 mt-4">
-                <button 
-                  type="submit"
-                  className="flex-grow h-11 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-semibold transition-all border-0 cursor-pointer shadow-md shadow-indigo-600/25 flex items-center justify-center"
-                >
-                  Create
-                </button>
-                <button 
+            <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-1">New Section</h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mb-5">
+              Group related video lessons under a section title.
+            </p>
+            <form onSubmit={handleCreateSection} className="space-y-4">
+              <input
+                type="text"
+                value={newSectionTitle}
+                onChange={(e) => setNewSectionTitle(e.target.value)}
+                placeholder="e.g. Getting Started"
+                required
+                autoFocus
+                className="w-full h-11 border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 rounded-xl px-3.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+              />
+              <div className="flex justify-end gap-2.5">
+                <button
                   type="button"
                   onClick={() => setShowSectionModal(false)}
-                  className="px-5 h-11 bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl font-semibold border-0 cursor-pointer flex items-center justify-center"
+                  className="px-4 h-10 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200"
                 >
                   Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={creatingSection}
+                  className="px-5 h-10 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white flex items-center gap-2 disabled:opacity-50"
+                >
+                  {creatingSection && <Loader2 size={14} className="animate-spin" />}
+                  Create Section
                 </button>
               </div>
             </form>
@@ -724,91 +671,103 @@ export default function AdminCourseContent() {
         </div>
       )}
 
-      {/* ═══════════════════════════════════════════════════
-          MODAL: UPLOAD VIDEO
-          ═══════════════════════════════════════════════════ */}
+      {/* Upload Video Modal */}
       {showUploadModal && (
-        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-md flex items-center justify-center z-50 animate-fade-in" onClick={() => !uploading && setShowUploadModal(false)}>
-          <div className="glassmorphism bg-white/95 dark:bg-slate-900/95 w-[90%] sm:w-[28rem] rounded-3xl flex flex-col p-6 relative shadow-2xl border border-white/50 dark:border-slate-800" onClick={e => e.stopPropagation()}>
+        <div
+          className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-fade-in"
+          onClick={() => !uploading && setShowUploadModal(false)}
+        >
+          <div
+            className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 relative shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
             {!uploading && (
-              <button 
-                className="absolute top-5 right-5 cursor-pointer hover:scale-110 transition p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full text-slate-400 dark:text-slate-500 border-0 bg-transparent flex items-center justify-center"
+              <button
+                type="button"
                 onClick={() => setShowUploadModal(false)}
+                className="absolute top-4 right-4 p-1.5 rounded-full text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
               >
-                <Cross />
+                <X size={18} />
               </button>
             )}
-            <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2 tracking-tight">Upload Lesson Video</h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mb-5">Select a video and set its metadata. The video will be uploaded to the cloud.</p>
-
-            <form onSubmit={handleVideoUpload} className="flex flex-col gap-4">
+            <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-1">Upload Video</h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mb-5">
+              Videos upload directly to Cloudinary as protected assets.
+            </p>
+            <form onSubmit={handleVideoUpload} className="space-y-4">
               <div>
-                <label className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest ml-1">Video Title</label>
-                <input 
-                  type="text" 
+                <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">
+                  Title
+                </label>
+                <input
+                  type="text"
                   value={videoTitle}
-                  onChange={e => setVideoTitle(e.target.value)}
-                  placeholder="e.g. 1.1 Intro to State Management" 
-                  className="w-full h-11 mt-1 border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50 rounded-xl px-3.5 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all text-slate-800 dark:text-slate-100 text-sm font-medium"
+                  onChange={(e) => setVideoTitle(e.target.value)}
+                  placeholder="e.g. 1.1 Auth Flow Overview"
                   required
                   disabled={uploading}
+                  className="w-full h-11 border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 rounded-xl px-3.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
                 />
               </div>
 
               <div>
-                <label className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest ml-1">Description (Optional)</label>
-                <textarea 
+                <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">
+                  Description (Optional)
+                </label>
+                <textarea
                   value={videoDescription}
-                  onChange={e => setVideoDescription(e.target.value)}
-                  placeholder="e.g. In this video, we'll explain how Recoil manages state across files..." 
-                  className="w-full h-20 mt-1 border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50 rounded-xl p-3 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all text-slate-800 dark:text-slate-100 text-xs resize-none"
+                  onChange={(e) => setVideoDescription(e.target.value)}
+                  rows={2}
                   disabled={uploading}
+                  className="w-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 rounded-xl p-3 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 resize-none"
                 />
               </div>
 
               <div>
-                <label className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest ml-1">Video File</label>
-                <input 
-                  type="file" 
+                <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">
+                  Video File
+                </label>
+                <input
+                  type="file"
                   accept="video/*"
-                  onChange={e => setVideoFile(e.target.files[0])}
-                  className="w-full mt-1 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 dark:file:bg-indigo-950/30 dark:file:text-indigo-400 file:cursor-pointer text-xs text-slate-500 dark:text-slate-400"
                   required
                   disabled={uploading}
+                  onChange={(e) => setVideoFile(e.target.files?.[0] || null)}
+                  className="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 dark:file:bg-indigo-950/60 dark:file:text-indigo-300 file:cursor-pointer"
                 />
               </div>
 
-              {uploading && (
-                <div className="mt-4 p-4 bg-slate-50 dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800/80">
-                  <div className="flex justify-between text-xs text-slate-600 dark:text-slate-450 font-bold mb-1.5">
-                    <span>Uploading to the cloud...</span>
+              {uploading ? (
+                <div className="p-4 bg-slate-50 dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800">
+                  <div className="flex justify-between text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                    <span>{uploadProgress < 100 ? 'Uploading video...' : 'Finalizing...'}</span>
                     <span>{uploadProgress}%</span>
                   </div>
-                  <div className="w-full bg-slate-200 dark:bg-slate-850 h-2.5 rounded-full overflow-hidden">
-                    <div 
-                      className="bg-indigo-600 h-full rounded-full transition-all duration-300" 
+                  <div className="w-full bg-slate-200 dark:bg-slate-800 h-2 rounded-full overflow-hidden">
+                    <div
+                      className="bg-indigo-600 h-full rounded-full transition-all duration-300"
                       style={{ width: `${uploadProgress}%` }}
                     />
                   </div>
-                  <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-2 text-center">Do not close this tab. Processing and finalizing the video details...</p>
+                  <p className="text-[11px] text-slate-400 mt-2 text-center">
+                    Please keep this tab open until upload finishes.
+                  </p>
                 </div>
-              )}
-
-              {!uploading && (
-                <div className="flex gap-3 mt-4">
-                  <button 
-                    type="submit"
-                    className="flex-grow h-11 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-semibold transition-all border-0 cursor-pointer shadow-md shadow-indigo-600/25 flex items-center justify-center"
-                  >
-                    Start Upload
-                  </button>
-                  <button 
+              ) : (
+                <div className="flex justify-end gap-2.5 pt-2">
+                  <button
                     type="button"
                     onClick={() => setShowUploadModal(false)}
-                    className="px-5 h-11 bg-slate-105 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl font-semibold border-0 cursor-pointer flex items-center justify-center"
+                    className="px-4 h-10 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200"
                   >
                     Cancel
                   </button>
+                  <button
+                    type="submit"
+                    className="px-5 h-10 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white"
+                  >
+                    Start Upload
+                  </button>
                 </div>
               )}
             </form>
@@ -816,71 +775,83 @@ export default function AdminCourseContent() {
         </div>
       )}
 
-      {/* ═══════════════════════════════════════════════════
-          MODAL: EDIT VIDEO METADATA
-          ═══════════════════════════════════════════════════ */}
-      {showEditModal && (
-        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-md flex items-center justify-center z-50 animate-fade-in" onClick={() => setShowEditModal(false)}>
-          <div className="glassmorphism bg-white/95 dark:bg-slate-900/95 w-[90%] sm:w-[28rem] rounded-3xl flex flex-col p-6 relative shadow-2xl border border-white/50 dark:border-slate-800" onClick={e => e.stopPropagation()}>
-            <button 
-              className="absolute top-5 right-5 cursor-pointer hover:scale-110 transition p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full text-slate-400 dark:text-slate-500 border-0 bg-transparent flex items-center justify-center"
-              onClick={() => setShowEditModal(false)}
+      {/* Edit Video Modal */}
+      {editingVideo && (
+        <div
+          className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-fade-in"
+          onClick={() => !savingEdit && setEditingVideo(null)}
+        >
+          <div
+            className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 relative shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setEditingVideo(null)}
+              className="absolute top-4 right-4 p-1.5 rounded-full text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
             >
-              <Cross />
+              <X size={18} />
             </button>
-            <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2 tracking-tight">Edit Lesson Details</h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mb-5">Update the title, description, or toggle visibility status for students.</p>
-
-            <form onSubmit={handleUpdateVideo} className="flex flex-col gap-4">
+            <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-4">Edit Lesson</h3>
+            <form onSubmit={handleUpdateVideo} className="space-y-4">
               <div>
-                <label className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest ml-1">Video Title</label>
-                <input 
-                  type="text" 
+                <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">
+                  Title
+                </label>
+                <input
+                  type="text"
                   value={editTitle}
-                  onChange={e => setEditTitle(e.target.value)}
-                  className="w-full h-11 mt-1 border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50 rounded-xl px-3.5 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all text-slate-800 dark:text-slate-100 text-sm font-medium"
+                  onChange={(e) => setEditTitle(e.target.value)}
                   required
+                  className="w-full h-11 border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 rounded-xl px-3.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
                 />
               </div>
 
               <div>
-                <label className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest ml-1">Description (Optional)</label>
-                <textarea 
+                <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">
+                  Description
+                </label>
+                <textarea
                   value={editDescription}
-                  onChange={e => setEditDescription(e.target.value)}
-                  className="w-full h-20 mt-1 border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50 rounded-xl p-3 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all text-slate-800 dark:text-slate-100 text-xs resize-none"
+                  onChange={(e) => setEditDescription(e.target.value)}
+                  rows={3}
+                  className="w-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 rounded-xl p-3 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 resize-none"
                 />
               </div>
 
-              <div className="py-3 border-y border-slate-100 dark:border-slate-900 flex items-center justify-between mt-2">
+              <div className="py-3 border-y border-slate-100 dark:border-slate-800 flex items-center justify-between">
                 <div>
-                  <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200">Hide from Students</h4>
-                  <p className="text-[10px] text-slate-505 dark:text-slate-450 mt-0.5">If hidden, students cannot access this lesson in their course dashboard.</p>
+                  <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200">Hide from students</h4>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Hidden lessons won&apos;t appear in the classroom.
+                  </p>
                 </div>
                 <label className="relative inline-flex items-center cursor-pointer">
-                  <input 
-                    type="checkbox" 
-                    checked={editHidden} 
-                    onChange={e => setEditHidden(e.target.checked)}
-                    className="sr-only peer" 
+                  <input
+                    type="checkbox"
+                    checked={editHidden}
+                    onChange={(e) => setEditHidden(e.target.checked)}
+                    className="sr-only peer"
                   />
-                  <div className="w-11 h-6 bg-slate-200 dark:bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                  <div className="w-11 h-6 bg-slate-200 dark:bg-slate-700 rounded-full peer peer-checked:bg-indigo-600 after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-5" />
                 </label>
               </div>
 
-              <div className="flex gap-3 mt-4">
-                <button 
-                  type="submit"
-                  className="flex-grow h-11 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-semibold transition-all border-0 cursor-pointer shadow-md shadow-indigo-600/25 flex items-center justify-center"
-                >
-                  Save Changes
-                </button>
-                <button 
+              <div className="flex justify-end gap-2.5">
+                <button
                   type="button"
-                  onClick={() => setShowEditModal(false)}
-                  className="px-5 h-11 bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl font-semibold border-0 cursor-pointer flex items-center justify-center"
+                  onClick={() => setEditingVideo(null)}
+                  className="px-4 h-10 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200"
                 >
                   Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingEdit}
+                  className="px-5 h-10 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white flex items-center gap-2 disabled:opacity-50"
+                >
+                  {savingEdit && <Loader2 size={14} className="animate-spin" />}
+                  Save Changes
                 </button>
               </div>
             </form>
@@ -888,126 +859,133 @@ export default function AdminCourseContent() {
         </div>
       )}
 
-      {/* ═══════════════════════════════════════════════════
-          MODAL: VIDEO PLAYBACK PREVIEW & COMMENTS
-          ═══════════════════════════════════════════════════ */}
+      {/* Video Preview & Comments Modal */}
       {previewVideo && (
-        <div className="fixed inset-0 bg-slate-900/70 backdrop-blur-md flex items-center justify-center z-50 animate-fade-in" onClick={() => setPreviewVideo(null)}>
-          <div className="bg-white dark:bg-slate-900 w-[95%] sm:w-[46rem] max-h-[90vh] rounded-3xl flex flex-col p-6 relative shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden" onClick={e => e.stopPropagation()}>
-            <button 
-              className="absolute top-5 right-5 cursor-pointer hover:scale-110 transition p-2 hover:bg-slate-105 dark:hover:bg-slate-800 rounded-full text-slate-400 dark:text-slate-500 border-0 bg-transparent flex items-center justify-center z-10"
+        <div
+          className="fixed inset-0 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-fade-in"
+          onClick={() => setPreviewVideo(null)}
+        >
+          <div
+            className="w-full max-w-3xl max-h-[90vh] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 sm:p-6 relative shadow-2xl flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
               onClick={() => setPreviewVideo(null)}
+              className="absolute top-4 right-4 p-1.5 rounded-full text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
             >
-              <Cross />
+              <X size={18} />
             </button>
-            
-            <h3 className="text-xl font-extrabold text-slate-900 dark:text-white mb-4 pr-8 tracking-tight shrink-0">
+            <h3 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white pr-8 mb-3">
               {previewVideo.title}
             </h3>
-            
-            {/* Video Player Box */}
-            <div className="bg-black rounded-2xl overflow-hidden aspect-video w-full border border-slate-200 dark:border-slate-800 shadow-inner relative flex items-center justify-center shrink-0 transform translate-z-0">
-              <video 
-                ref={videoRef}
-                src={previewVideo.videoUrl} 
-                className="w-full h-full object-contain" 
-                controls 
+
+            <div className="bg-black rounded-2xl overflow-hidden aspect-video w-full border border-slate-800 shrink-0">
+              <video
+                src={previewVideo.videoUrl}
+                className="w-full h-full object-contain"
+                controls
                 controlsList="nodownload"
                 onContextMenu={(e) => e.preventDefault()}
-                autoPlay 
               />
             </div>
-            
-            {/* Scrollable details & comments section (hidden in fullscreen mode) */}
+
             {!isPlayerFullscreen && (
-              <div className="flex-1 overflow-y-auto mt-5 pr-1 custom-scrollbar flex flex-col">
+              <div className="flex-1 overflow-y-auto mt-5 pr-1 custom-scrollbar">
+                <h4 className="font-bold text-sm text-slate-900 dark:text-white mb-3 flex items-center gap-2">
+                  <MessageSquare size={15} className="text-indigo-500" />
+                  Comments ({totalComments})
+                </h4>
 
+                <form onSubmit={handleAddComment} className="flex gap-2.5 mb-5 items-start">
+                  <textarea
+                    value={newCommentText}
+                    onChange={(e) => setNewCommentText(e.target.value)}
+                    placeholder="Reply to students or add a note..."
+                    rows={2}
+                    className="flex-1 text-sm p-3 border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 text-slate-900 dark:text-white resize-y"
+                  />
+                  <button
+                    type="submit"
+                    disabled={postingComment || !newCommentText.trim()}
+                    className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold disabled:opacity-50"
+                  >
+                    {postingComment ? 'Posting...' : 'Post'}
+                  </button>
+                </form>
 
-                {/* Comments Section */}
-                <div className="border-t border-slate-100 dark:border-slate-850 pt-5 text-left flex-1 flex flex-col">
-                  <h4 className="font-extrabold text-slate-855 dark:text-slate-100 mb-4 flex items-center gap-2 text-base shrink-0">
-                    <span>💬</span> Comments ({comments.length})
-                  </h4>
-
-                  {/* Add Comment Form */}
-                  <form onSubmit={handleAddComment} className="flex gap-3 mb-6 items-start shrink-0">
-                    <textarea
-                      value={newCommentText}
-                      onChange={e => setNewCommentText(e.target.value)}
-                      placeholder="Ask a question or add a comment..."
-                      className="flex-grow min-h-[48px] max-h-[120px] text-sm p-3.5 border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50 rounded-2xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all text-slate-800 dark:text-slate-100 resize-y font-medium placeholder-slate-400"
-                      required
-                    />
-                    <button
-                      type="submit"
-                      className="px-5 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl text-xs font-bold transition-all border-0 cursor-pointer shadow-md shadow-indigo-600/10 active:scale-95 self-end"
-                    >
-                      Post
-                    </button>
-                  </form>
-
-                  {/* Comments Feed */}
-                  <div className="flex-1 flex flex-col gap-4 pb-4">
-                    {commentsLoading ? (
-                      <div className="text-center py-6 text-xs text-slate-400">Loading comments...</div>
-                    ) : comments.length === 0 ? (
-                      <div className="text-center py-8 text-sm text-slate-450 dark:text-slate-500 bg-slate-50/50 dark:bg-slate-950/30 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800/80">
-                        No comments on this lesson yet.
-                      </div>
-                    ) : (
-                      <div className="flex flex-col gap-4">
-                        {comments.map((comment) => (
-                          <div key={comment._id} className="flex items-start gap-3.5 text-left animate-fade-in">
-                            <div className="w-9 h-9 rounded-full bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold text-sm shrink-0 select-none shadow-sm">
-                              {(comment.userId?.username || 'A').charAt(0).toUpperCase()}
-                            </div>
-                            <div className="flex-grow">
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <span className="text-sm font-bold text-slate-800 dark:text-slate-200">
-                                  {comment.userId?.username || 'Deleted User'}
-                                </span>
-                                {(comment.userModel === 'Admin' || comment.userModel === 'SuperAdmin') && (
-                                  <span className="text-[9px] bg-indigo-100 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300 border border-indigo-200/50 px-2 py-0.5 rounded-md font-extrabold tracking-wide uppercase">
-                                    Instructor
-                                  </span>
-                                )}
-                                <span className="text-[10px] text-slate-400 dark:text-slate-500 font-semibold ml-auto">
-                                  {new Date(comment.createdAt).toLocaleDateString(undefined, {
-                                    month: 'short',
-                                    day: 'numeric',
-                                    hour: '2-digit',
-                                    minute: '2-digit'
-                                  })}
-                                </span>
-                              </div>
-                              <div className="bg-slate-50/70 dark:bg-slate-950/30 px-4 py-3 rounded-2xl border border-slate-100 dark:border-slate-850 mt-1 shadow-sm">
-                                <p className="text-sm text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-wrap font-medium">
-                                  {comment.text}
-                                </p>
-                              </div>
-                            </div>
+                {commentsLoading && comments.length === 0 ? (
+                  <div className="text-center py-6 text-xs text-slate-400">Loading comments...</div>
+                ) : comments.length === 0 ? (
+                  <div className="text-center py-6 text-xs text-slate-500 bg-slate-50 dark:bg-slate-950/40 rounded-xl border border-dashed border-slate-200 dark:border-slate-800">
+                    No comments on this lesson yet.
+                  </div>
+                ) : (
+                  <div className="space-y-3 pb-2">
+                    {comments.map((comment) => (
+                      <div key={comment._id} className="flex items-start gap-3">
+                        <div className="w-8 h-8 rounded-full bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-300 flex items-center justify-center font-bold text-xs shrink-0">
+                          {(comment.userId?.username || 'A').charAt(0).toUpperCase()}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                              {comment.userId?.username || 'Deleted User'}
+                            </span>
+                            {(comment.userModel === 'Admin' || comment.userModel === 'SuperAdmin') && (
+                              <span className="text-[9px] bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 px-1.5 py-0.5 rounded font-bold uppercase">
+                                {comment.userModel === 'SuperAdmin' ? 'Official' : 'Instructor'}
+                              </span>
+                            )}
+                            <span className="text-[10px] text-slate-400 ml-auto">
+                              {formatDate(comment.createdAt, null, true)}
+                            </span>
                           </div>
-                        ))}
-                        
-                        {hasMoreComments && comments.length >= 10 && (
-                          <button
-                            onClick={loadMoreComments}
-                            disabled={commentsLoading}
-                            className="w-full py-3 mt-2 bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-bold transition-all border border-slate-200 dark:border-slate-850 cursor-pointer disabled:opacity-50"
-                          >
-                            {commentsLoading ? 'Loading...' : 'Load more comments'}
-                          </button>
-                        )}
+                          <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-wrap bg-slate-50 dark:bg-slate-950/40 border border-slate-100 dark:border-slate-800 rounded-xl px-3 py-2 mt-1">
+                            {comment.text}
+                          </p>
+                        </div>
                       </div>
+                    ))}
+                    {hasMoreComments && (
+                      <button
+                        type="button"
+                        onClick={loadMoreComments}
+                        disabled={commentsLoading}
+                        className="w-full py-2 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold disabled:opacity-50"
+                      >
+                        {commentsLoading ? 'Loading...' : 'Load more comments'}
+                      </button>
                     )}
                   </div>
-                </div>
+                )}
               </div>
             )}
           </div>
         </div>
       )}
 
-          </div>
+      <ConfirmModal
+        open={Boolean(confirmState)}
+        title={confirmState?.type === 'section' ? 'Delete Section' : 'Delete Video'}
+        message={
+          confirmState?.type === 'section' ? (
+            <>
+              Delete section <strong className="text-slate-900 dark:text-white">{confirmState.label}</strong> and
+              all videos inside it? This cannot be undone.
+            </>
+          ) : (
+            <>
+              Permanently delete <strong className="text-slate-900 dark:text-white">{confirmState?.label}</strong> from
+              the course and cloud storage?
+            </>
+          )
+        }
+        confirmLabel="Delete"
+        loading={confirmLoading}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setConfirmState(null)}
+      />
+    </div>
   );
 }

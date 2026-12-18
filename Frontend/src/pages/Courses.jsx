@@ -1,163 +1,190 @@
-/**
- * @fileoverview This file defines the Courses page component.
- * It displays a list of all available courses and allows users to purchase them.
- */
-
 import { useState, useEffect } from 'react';
-import { Card } from '../ui/Card';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import api from '../api';
+import { useRecoilValue, useSetRecoilState } from 'recoil';
+import { BookOpen, X } from 'lucide-react';
 import { toast } from 'sonner';
-import { useSetRecoilState } from 'recoil';
-import { sidebarState } from '../store/atoms';
+import api from '../api';
+import { Card } from '../ui/Card';
+import { userState, authModalState } from '../store/atoms';
+import { getErrorMessage } from '../utils/format';
 
-
-/**
- * The Courses page component.
- * Fetches and displays a list of courses, and handles course purchase actions.
- * Integrates search functionality by listening to the URL's query parameters.
- */
-export function Courses() {
-    const [courses, setCourses] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState(null);
-    
-    const navigate = useNavigate();
-    const [searchParams] = useSearchParams();
-    const searchQuery = searchParams.get('search') || '';
-    const setOpen = useSetRecoilState(sidebarState);
-
-    const isLoggedIn = () => !!localStorage.getItem('accessToken');
-
-    useEffect(() => {
-        /**
-         * Fetches the list of available courses from the backend API,
-         * filtering by search query if present.
-         */
-        const fetchCourses = async () => {
-            setLoading(true);
-            try {
-                const response = await api.get(`/users/courses`, {
-                    params: { search: searchQuery }
-                });
-                setCourses(response.data.courses || []); // Ensure courses is always an array
-                setError(null);
-            } catch (err) {
-                setError("Failed to fetch courses.");
-                console.error("Error fetching courses:", err);
-            } finally {
-                setLoading(false);
-            }
-        };
-
-        fetchCourses();
-    }, [searchQuery]); // Run effect on mount and whenever search query changes
-
-    /**
-     * Handles the purchase action for a specific course.
-     */
-    const handlePurchase = async (courseId) => {
-        if (!isLoggedIn()) {
-            toast.error('Please sign in to purchase a course.');
-            setOpen(true);
-            return;
-        }
-        try {
-            await api.post(`/users/courses/${courseId}`);
-            toast.success('Course purchased successfully!');
-        } catch (err) {
-            const errorMsg = err.response?.data?.message || 'Failed to purchase course.';
-            toast.error(errorMsg);
-            console.error("Error purchasing course:", err);
-        } finally {
-            
-        }
-    };
-
-    const handleViewDetails = (courseId, course) => {
-        if (!isLoggedIn()) {
-            toast.error('Please sign in to view course details.');
-            setOpen(true);
-            return;
-        }
-        navigate(`/course/${courseId}`, { state: { course, preview: true } });
-    };
-
-    if (loading) {
-        return <div className='text-center m-6'>Loading...</div>;
-    }
-
-    if (error) {
-        return <div className='text-center text-red-500 m-6'>{error}</div>;
-    }
-
-    return (
-        <div className='min-h-screen bg-transparent pb-12 animate-fade-in'>
-            {/* Header section with gradient */}
-            <div className="bg-white dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 py-12 px-4 sm:px-6 lg:px-8 mb-8 relative overflow-hidden">
-                <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-full max-w-4xl -z-10 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-indigo-100/40 via-purple-50/20 to-transparent"></div>
-                <div className="max-w-7xl mx-auto text-center relative z-10">
-                    <h1 className='text-4xl font-extrabold text-slate-900 dark:text-white sm:text-5xl tracking-tight'>
-                        Explore Our <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 to-purple-600">Courses</span>
-                    </h1>
-                    <p className="mt-4 text-lg text-slate-600 dark:text-slate-400 max-w-2xl mx-auto">
-                        Find the perfect course to enhance your skills and advance your career. Expert-led instruction for all levels.
-                    </p>
-                </div>
+function CourseSkeletonGrid() {
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+      {Array.from({ length: 4 }).map((_, i) => (
+        <div
+          key={i}
+          className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 overflow-hidden animate-pulse"
+        >
+          <div className="aspect-video bg-slate-200 dark:bg-slate-800" />
+          <div className="p-4 space-y-3">
+            <div className="h-4 bg-slate-200 dark:bg-slate-800 rounded w-3/4" />
+            <div className="h-3 bg-slate-200 dark:bg-slate-800 rounded w-1/3" />
+            <div className="grid grid-cols-2 gap-2 pt-3">
+              <div className="h-8 bg-slate-200 dark:bg-slate-800 rounded-xl" />
+              <div className="h-8 bg-slate-200 dark:bg-slate-800 rounded-xl" />
             </div>
-            
-            <div className='max-w-7xl mx-auto px-4 sm:px-6 lg:px-8'>
-                {courses.length > 0 ? (
-                    <div className='grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-8 w-full justify-items-stretch'>
-                        {courses.map(course => (
-                            <Card 
-                                key={course._id}
-                                title={course.title} 
-                                imageLink={course.image}
-                                price={course.price}
-                                creatorName={course.creator?.username}
-                                buttons={
-                                    course.isPurchased ? [
-                                        {
-                                            text: 'View Details',
-                                            onClick: () => handleViewDetails(course._id, course)
-                                        },
-                                        {
-                                            text: 'Start Learning',
-                                            onClick: () => {
-                                                if (!isLoggedIn()) {
-                                                    toast.error('Please sign in to access course content.');
-                                                    setOpen(true);
-                                                    return;
-                                                }
-                                                navigate(`/course/${course._id}`, { state: { course } });
-                                            }
-                                        }
-                                    ] : [
-                                        {
-                                            text: 'View Details',
-                                            onClick: () => handleViewDetails(course._id, course)
-                                        },
-                                        {
-                                            text: 'Purchase Now',
-                                            onClick: () => handlePurchase(course._id)
-                                        }
-                                    ]
-                                }
-                            />
-                        ))}
-                    </div>
-                ) : (
-                    <div className='flex flex-col items-center justify-center mt-20 p-12 bg-white dark:bg-slate-950 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm max-w-2xl mx-auto'>
-                        <div className="w-20 h-20 bg-slate-100 dark:bg-slate-900 rounded-full flex items-center justify-center mb-6">
-                            <span className="text-3xl">📚</span>
-                        </div>
-                        <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2">No courses available yet</h3>
-                        <p className="text-slate-500 dark:text-slate-400 text-center">Check back soon for new learning opportunities.</p>
-                    </div>
-                )}
-            </div>
-            
+          </div>
         </div>
-    );
+      ))}
+    </div>
+  );
+}
+
+export function Courses() {
+  const [courses, setCourses] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [purchasingId, setPurchasingId] = useState(null);
+
+  const user = useRecoilValue(userState);
+  const setAuthModal = useSetRecoilState(authModalState);
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const searchQuery = searchParams.get('search') || '';
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError('');
+
+    api
+      .get('/users/courses', { params: { search: searchQuery || undefined } })
+      .then((res) => {
+        if (!cancelled) setCourses(res.data.courses || []);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(getErrorMessage(err, 'Failed to load courses.'));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [searchQuery, user]);
+
+  const handlePurchase = async (courseId) => {
+    if (!localStorage.getItem('accessToken')) {
+      toast.info('Sign in to enroll in this course.');
+      setAuthModal({ mode: 'login', role: 'user' });
+      return;
+    }
+
+    setPurchasingId(courseId);
+    try {
+      await api.post(`/users/courses/${courseId}`);
+      setCourses((prev) =>
+        prev.map((c) => (c._id === courseId ? { ...c, isPurchased: true } : c))
+      );
+      toast.success('Enrolled successfully! Ready to learn.');
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to enroll in course.'));
+    } finally {
+      setPurchasingId(null);
+    }
+  };
+
+  return (
+    <div className="min-h-screen pb-14 animate-fade-in">
+      <div className="bg-white dark:bg-slate-950 border-b border-slate-200/80 dark:border-slate-800 py-10 px-5 sm:px-8 mb-8">
+        <div className="max-w-7xl mx-auto text-center">
+          <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+            Explore Courses
+          </h1>
+          <p className="mt-2.5 text-sm sm:text-base text-slate-600 dark:text-slate-400 max-w-xl mx-auto">
+            Browse published courses from verified creators and start learning at your own pace.
+          </p>
+          {searchQuery && (
+            <div className="mt-4 inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 text-xs font-semibold">
+              <span>Results for &ldquo;{searchQuery}&rdquo;</span>
+              <button
+                type="button"
+                onClick={() => navigate('/courses')}
+                className="hover:text-indigo-900 dark:hover:text-white"
+                aria-label="Clear search"
+              >
+                <X size={14} />
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="max-w-7xl mx-auto px-5 sm:px-8">
+        {loading ? (
+          <CourseSkeletonGrid />
+        ) : error ? (
+          <div className="text-center py-16 text-rose-600 dark:text-rose-400 text-sm font-medium">
+            {error}
+          </div>
+        ) : courses.length > 0 ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            {courses.map((course) => (
+              <Card
+                key={course._id}
+                title={course.title}
+                imageLink={course.image}
+                price={course.price}
+                badge={course.isPurchased ? 'Enrolled' : undefined}
+                creatorName={course.creator?.username}
+                buttons={
+                  course.isPurchased || user === 'superadmin'
+                    ? [
+                        {
+                          text: 'Details',
+                          variant: 'secondary',
+                          onClick: () => navigate(`/course/${course._id}`, { state: { course, preview: true } }),
+                        },
+                        {
+                          text: 'Start Learning',
+                          variant: 'primary',
+                          onClick: () => navigate(`/course/${course._id}`, { state: { course } }),
+                        },
+                      ]
+                    : [
+                        {
+                          text: 'Details',
+                          variant: 'secondary',
+                          onClick: () => navigate(`/course/${course._id}`, { state: { course, preview: true } }),
+                        },
+                        {
+                          text: purchasingId === course._id ? 'Enrolling...' : 'Enroll Now',
+                          variant: 'primary',
+                          disabled: purchasingId === course._id,
+                          onClick: () => handlePurchase(course._id),
+                        },
+                      ]
+                }
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="flex flex-col items-center justify-center py-16 px-6 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 max-w-lg mx-auto text-center">
+            <div className="w-14 h-14 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 rounded-2xl flex items-center justify-center mb-4">
+              <BookOpen size={24} />
+            </div>
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1">
+              {searchQuery ? 'No matching courses' : 'No courses published yet'}
+            </h3>
+            <p className="text-sm text-slate-500 dark:text-slate-400 mb-5">
+              {searchQuery
+                ? 'Try a different keyword or clear the search filter.'
+                : 'Check back soon for new learning content.'}
+            </p>
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => navigate('/courses')}
+                className="px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition"
+              >
+                Show all courses
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
 }

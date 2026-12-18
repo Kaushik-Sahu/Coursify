@@ -1,29 +1,35 @@
-/* start  writing from here */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 @import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
   body {
-    font-family: 'Inter', sans-serif;
-    @apply bg-slate-50 text-slate-900 transition-colors duration-300 dark:bg-slate-950 dark:text-slate-50;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    @apply bg-slate-50 text-slate-900 antialiased transition-colors duration-200 dark:bg-slate-950 dark:text-slate-50;
+  }
+
+  button:not(:disabled),
+  a[href] {
+    @apply cursor-pointer;
   }
 }
 
 @layer utilities {
   .glassmorphism {
-    @apply bg-white/70 dark:bg-slate-900/70 backdrop-blur-md border border-white/20 dark:border-slate-800/40 shadow-lg dark:shadow-none;
+    @apply bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border border-slate-200/70 dark:border-slate-800/80 shadow-lg dark:shadow-none;
   }
-  .hover-scale {
-    @apply transition-transform duration-300 hover:scale-105;
+
+  .custom-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
   }
 }
 
 @keyframes fade-in {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
@@ -32,10 +38,9 @@
 }
 
 .animate-fade-in {
-  animation: fade-in 0.5s ease-out forwards;
+  animation: fade-in 0.35s ease-out forwards;
 }
 
-/* Sleek global custom scrollbars (Chrome, Safari, Edge, Opera) */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -46,20 +51,19 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(156, 163, 175, 0.35) !important;
+  background: rgba(148, 163, 184, 0.35);
   border-radius: 9999px;
   border: 2px solid transparent;
   background-clip: padding-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(156, 163, 175, 0.55) !important;
+  background: rgba(148, 163, 184, 0.55);
   border: 2px solid transparent;
   background-clip: padding-box;
 }
 
-/* Firefox scrollbar styling */
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(156, 163, 175, 0.35) transparent;
+  scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
 }

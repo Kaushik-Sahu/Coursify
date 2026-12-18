@@ -1,97 +1,124 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Cross } from '../icons/Cross';
-import { Button } from '../ui/button';
 import { Check, X, Loader2 } from 'lucide-react';
 import api from '../api';
+import { Cross } from '../icons/Cross';
 
-const UsernameModal = ({ setIsVisible, onSubmit }) => {
-    const [username, setUsername] = useState('');
-    const [isAvailable, setIsAvailable] = useState(null);
-    const [isChecking, setIsChecking] = useState(false);
+export default function UsernameModal({ role, onClose, onSubmit, submitting = false, error = '' }) {
+  const [username, setUsername] = useState('');
+  const [isAvailable, setIsAvailable] = useState(null);
+  const [isChecking, setIsChecking] = useState(false);
 
-    useEffect(() => {
-        const checkAvailability = async () => {
-            if (username.length < 3) {
-                setIsAvailable(null);
-                return;
-            }
-            setIsChecking(true);
-            try {
-                const res = await api.post('/users/check-username', { username });
-                setIsAvailable(res.data.available);
-            } catch (err) {
-                setIsAvailable(null);
-            } finally {
-                setIsChecking(false);
-            }
-        };
+  useEffect(() => {
+    const trimmed = username.trim();
+    if (trimmed.length < 3) {
+      setIsAvailable(null);
+      setIsChecking(false);
+      return;
+    }
 
-        const timeoutId = setTimeout(checkAvailability, 500);
-        return () => clearTimeout(timeoutId);
-    }, [username]);
+    let cancelled = false;
+    setIsChecking(true);
 
-    const handleSubmit = () => {
-        if (!username.trim() || username.length < 3 || isAvailable === false) {
-            return;
-        }
-        onSubmit(username);
+    const timer = setTimeout(async () => {
+      try {
+        const res = await api.post('/users/check-username', { username: trimmed });
+        if (!cancelled) setIsAvailable(res.data.available);
+      } catch {
+        if (!cancelled) setIsAvailable(null);
+      } finally {
+        if (!cancelled) setIsChecking(false);
+      }
+    }, 400);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
     };
+  }, [username]);
 
-    return createPortal(
-        <div 
-            className='fixed inset-0 bg-slate-900/40 backdrop-blur-md flex items-center justify-center z-[60] animate-fade-in'
-            onClick={() => setIsVisible(false)}
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === 'Escape' && !submitting) onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose, submitting]);
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    const trimmed = username.trim();
+    if (trimmed.length < 3 || isAvailable === false || isChecking || submitting) return;
+    onSubmit(trimmed);
+  };
+
+  return createPortal(
+    <div
+      className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center z-[110] p-4 animate-fade-in"
+      onClick={() => !submitting && onClose()}
+    >
+      <div
+        className="w-full max-w-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-7 relative shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button
+          type="button"
+          onClick={onClose}
+          disabled={submitting}
+          className="absolute top-4 right-4 p-1.5 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+          aria-label="Close"
         >
-            <div 
-                className='glassmorphism bg-white/95 dark:bg-slate-900/95 w-[90%] sm:w-96 rounded-[2rem] flex flex-col p-8 relative shadow-2xl border border-white/50 dark:border-slate-850'
-                onClick={(e) => e.stopPropagation()}
-            >
-                <div 
-                    className='absolute top-4 right-4 cursor-pointer hover:scale-110 transition text-slate-600 dark:text-slate-400' 
-                    onClick={() => setIsVisible(false)}
-                >
-                    <Cross />
-                </div>
-                
-                <div className='text-2xl font-bold text-center w-full mb-6 text-slate-800 dark:text-white tracking-tight'>
-                    Choose a Username
-                </div>
-                <p className='text-sm text-slate-500 dark:text-slate-400 text-center mb-6'>
-                    You're almost there! Pick a unique username for your account.
-                </p>
+          <Cross />
+        </button>
 
-                <div className="flex flex-col justify-center">
-                    <div className="relative mb-6">
-                        <input 
-                            type="text" 
-                            value={username}
-                            onChange={(e) => setUsername(e.target.value)}
-                            placeholder='Username' 
-                            className='w-full h-12 border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50 rounded-xl pl-4 pr-10 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-600'
-                        />
-                        <div className="absolute right-3 top-3 h-6 w-6 flex items-center justify-center">
-                            {isChecking ? (
-                                <Loader2 className="h-5 w-5 text-indigo-500 animate-spin" />
-                            ) : username.length >= 3 && isAvailable === true ? (
-                                <Check className="h-5 w-5 text-emerald-500" />
-                            ) : username.length >= 3 && isAvailable === false ? (
-                                <X className="h-5 w-5 text-rose-500" />
-                            ) : null}
-                        </div>
-                    </div>
-                    <button 
-                        onClick={handleSubmit} 
-                        disabled={!username.trim() || username.length < 3 || isAvailable === false || isChecking}
-                        className="w-full h-12 bg-indigo-600 text-white rounded-xl font-semibold hover:bg-indigo-700 transition-colors shadow-md shadow-indigo-600/20 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                        Complete Signup
-                    </button>
-                </div>
+        <h2 className="text-2xl font-bold text-center text-slate-900 dark:text-white tracking-tight">
+          Pick a username
+        </h2>
+        <p className="text-sm text-slate-500 dark:text-slate-400 text-center mt-2 mb-6">
+          Finish setting up your {role === 'admin' ? 'Creator' : 'Learner'} account.
+        </p>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="relative">
+            <input
+              type="text"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              placeholder="Choose a username (min 3 chars)"
+              autoFocus
+              className="w-full h-11 border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 rounded-xl pl-4 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 text-slate-900 dark:text-white"
+            />
+            <div className="absolute right-3 top-1/2 -translate-y-1/2">
+              {isChecking ? (
+                <Loader2 className="h-4 w-4 text-indigo-500 animate-spin" />
+              ) : username.trim().length >= 3 && isAvailable === true ? (
+                <Check className="h-4 w-4 text-emerald-500" />
+              ) : username.trim().length >= 3 && isAvailable === false ? (
+                <X className="h-4 w-4 text-rose-500" />
+              ) : null}
             </div>
-        </div>,
-        document.body
-    );
-};
+          </div>
 
-export default UsernameModal;
+          {username.trim().length >= 3 && isAvailable === false && (
+            <p className="text-xs text-rose-600 dark:text-rose-400">That username is already taken.</p>
+          )}
+          {error && (
+            <p className="text-xs text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50 rounded-xl px-3 py-2">
+              {error}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={username.trim().length < 3 || isAvailable === false || isChecking || submitting}
+            className="w-full h-11 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-semibold transition flex items-center justify-center gap-2 shadow-md shadow-indigo-600/20 disabled:opacity-50"
+          >
+            {submitting && <Loader2 size={16} className="animate-spin" />}
+            {submitting ? 'Creating account...' : 'Complete Signup'}
+          </button>
+        </form>
+      </div>
+    </div>,
+    document.body
+  );
+}

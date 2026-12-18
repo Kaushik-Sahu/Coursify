@@ -1,123 +1,163 @@
-import React, { useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
+import { useRecoilValue, useSetRecoilState } from 'recoil';
+import { ArrowRight, ShieldCheck, Video, MessageSquare, Layers } from 'lucide-react';
+import { userState, authModalState } from '../store/atoms';
 
-/**
- * The Home page component.
- * Displays a premium, responsive full-width split hero section with interactive call-to-actions,
- * statistics counters, and a sleek dashboard mockup showcasing the platform.
- */
+const HIGHLIGHTS = [
+  {
+    icon: Video,
+    title: 'Signed Video Streaming',
+    description:
+      'Course videos upload directly to Cloudinary as authenticated assets and stream through 2-hour signed URLs.',
+  },
+  {
+    icon: ShieldCheck,
+    title: 'Role-Based Auth',
+    description:
+      'Separate Learner, Creator, and SuperAdmin workflows with Google OAuth, OTP verification, and rotating refresh tokens.',
+  },
+  {
+    icon: Layers,
+    title: 'Structured Course Builder',
+    description:
+      'Organize content into ordered sections and lessons, toggle draft or live visibility, and track storage usage.',
+  },
+  {
+    icon: MessageSquare,
+    title: 'Q&A & Moderation',
+    description:
+      'Lesson discussions pin the instructor’s first reply, while learners can flag issues straight to the SuperAdmin console.',
+  },
+];
+
 export function Home() {
-  const navigate = useNavigate();
+  const user = useRecoilValue(userState);
+  const setAuthModal = useSetRecoilState(authModalState);
 
-  useEffect(() => {
-    const userType = localStorage.getItem('type');
-    if (userType === 'superadmin' || userType === 'SuperAdmin') {
-      navigate('/superadmin/manage/courses', { replace: true });
-    } else if (userType === 'Admin') {
-      navigate('/admin/your-courses', { replace: true });
-    } else if (userType === 'User') {
-      navigate('/purchased', { replace: true });
-    }
-  }, [navigate]);
+  const primaryAction =
+    user === 'superadmin'
+      ? { label: 'Open Admin Console', to: '/superadmin/dashboard' }
+      : user === 'admin'
+      ? { label: 'Open Creator Hub', to: '/admin/your-courses' }
+      : user === 'user'
+      ? { label: 'Go to My Learning', to: '/purchased' }
+      : { label: 'Explore Courses', to: '/courses' };
 
   return (
-    <div className="animate-fade-in relative min-h-[calc(100vh-4rem)] w-full flex flex-col justify-center bg-slate-900 text-white overflow-hidden">
-      {/* Dynamic Background Effects */}
-      <div className="absolute inset-0 -z-10 bg-slate-950"></div>
-      <div className="absolute inset-0 -z-10 bg-[linear-gradient(to_right,#0f172a_1px,transparent_1px),linear-gradient(to_bottom,#0f172a_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_100%)] opacity-35"></div>
-      
-      {/* Glowing Ambient Blobs */}
-      <div className="absolute top-12 left-1/4 w-96 h-96 bg-indigo-600/30 rounded-full mix-blend-screen filter blur-3xl opacity-60 animate-pulse pointer-events-none"></div>
-      <div className="absolute bottom-12 right-1/4 w-96 h-96 bg-purple-600/20 rounded-full mix-blend-screen filter blur-3xl opacity-40 animate-pulse pointer-events-none animation-delay-2000"></div>
+    <div className="min-h-[calc(100vh-4rem)] animate-fade-in">
+      {/* Hero */}
+      <section className="relative overflow-hidden border-b border-slate-200/70 dark:border-slate-800/80 bg-white dark:bg-slate-950">
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_rgba(99,102,241,0.14),_transparent_55%)] dark:bg-[radial-gradient(ellipse_at_top_right,_rgba(99,102,241,0.22),_transparent_55%)] pointer-events-none" />
 
-      <main className="relative z-10 px-6 lg:px-16 max-w-7xl mx-auto w-full py-12 md:py-20 flex-grow flex items-center">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center w-full">
-          
-          {/* Left Column: Breathtaking Intro & CTA */}
-          <div className="lg:col-span-6 flex flex-col items-start text-left space-y-8 animate-fade-in">
-            <span className="px-4 py-1.5 rounded-full bg-indigo-500/10 border border-indigo-500/30 text-sm font-semibold text-indigo-300 shadow-sm inline-flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-indigo-400 animate-pulse"></span>
-              🚀 Elevate Your Learning Journey
-            </span>
-            
-            <h1 className="text-4xl sm:text-5xl md:text-6xl font-black tracking-tight leading-none text-white">
-              Unlock Your Potential, <br />
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-purple-400 to-pink-500">
-                One Course at a Time
-              </span>
-            </h1>
-            
-            <p className="text-base sm:text-lg text-slate-300 leading-relaxed max-w-xl">
-              Coursify is your premier gateway to a world of expert-led knowledge. Join thousands of students mastering technology, design, and business with our modern platform.
-            </p>
-            
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 w-full sm:w-auto">
-              <Link
-                to="/courses"
-                className="rounded-full bg-gradient-to-r from-indigo-600 to-purple-600 px-8 py-4 text-center text-lg font-bold text-white shadow-lg shadow-indigo-600/30 hover:from-indigo-500 hover:to-purple-500 hover:scale-105 hover:shadow-indigo-500/50 transition-all duration-300 active:scale-95 cursor-pointer"
-              >
-                Explore Courses
-              </Link>
-              <Link 
-                to="/courses" 
-                className="rounded-full bg-white/5 border border-white/10 px-8 py-4 text-center text-lg font-bold text-slate-200 hover:bg-white/10 hover:text-white hover:scale-105 transition-all duration-300 active:scale-95 cursor-pointer"
-              >
-                Learn more
-              </Link>
-            </div>
-            
-            {/* Trust Badges / Stats */}
-            <div className="grid grid-cols-3 gap-6 pt-6 border-t border-white/10 w-full">
-              <div>
-                <div className="text-2xl sm:text-3xl font-extrabold text-white">12K+</div>
-                <div className="text-xs sm:text-sm text-slate-400">Active Students</div>
+        <div className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-12 py-14 lg:py-20 relative z-10">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+            <div className="lg:col-span-6 space-y-6 text-left">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200/70 dark:border-indigo-800/70 text-xs font-semibold text-indigo-700 dark:text-indigo-300">
+                <span className="w-1.5 h-1.5 rounded-full bg-indigo-500" />
+                Full-stack course platform
               </div>
-              <div>
-                <div className="text-2xl sm:text-3xl font-extrabold text-white">50+</div>
-                <div className="text-xs sm:text-sm text-slate-400">Premium Courses</div>
-              </div>
-              <div>
-                <div className="text-2xl sm:text-3xl font-extrabold text-white">4.9★</div>
-                <div className="text-xs sm:text-sm text-slate-400">Average Rating</div>
-              </div>
-            </div>
-          </div>
 
-          {/* Right Column: Premium Mockup Showcase */}
-          <div className="lg:col-span-6 relative w-full flex justify-center items-center">
-            {/* Glow backing */}
-            <div className="absolute inset-0 bg-gradient-to-tr from-indigo-600/20 to-purple-600/20 rounded-[2.5rem] filter blur-2xl opacity-80 -z-10 animate-pulse"></div>
-            
-            {/* Dashboard Mockup wrapper */}
-            <div className="relative glassmorphism bg-white/5 border border-white/10 p-3 sm:p-4 rounded-[2.5rem] shadow-2xl hover:scale-[1.02] transition-transform duration-500 w-full max-w-[540px]">
-              <img 
-                src="/hero_dashboard.png" 
-                alt="Coursify Premium Dashboard Interface" 
-                className="rounded-[2rem] w-full h-auto object-cover border border-white/20"
-              />
-              
-              {/* Floating Badge 1 */}
-              <div className="absolute -bottom-6 -left-6 bg-slate-900/90 backdrop-blur-md border border-white/10 rounded-2xl p-4 hidden sm:flex items-center gap-3 shadow-xl animate-bounce pointer-events-none" style={{ animationDuration: '4s' }}>
-                <div className="bg-indigo-500/20 text-indigo-400 p-2 rounded-xl text-xl">🏆</div>
+              <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight leading-[1.1] text-slate-900 dark:text-white">
+                Learn new skills, or{' '}
+                <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 to-violet-600 dark:from-indigo-400 dark:to-violet-400">
+                  publish your own courses
+                </span>
+              </h1>
+
+              <p className="text-base sm:text-lg text-slate-600 dark:text-slate-400 leading-relaxed max-w-xl">
+                Coursify connects learners and independent creators with structured video lessons,
+                protected cloud playback, and built-in moderation.
+              </p>
+
+              <div className="flex flex-col sm:flex-row gap-3 pt-1">
+                <Link
+                  to={primaryAction.to}
+                  className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-md shadow-indigo-600/20 transition"
+                >
+                  {primaryAction.label}
+                  <ArrowRight size={16} />
+                </Link>
+
+                {!user ? (
+                  <button
+                    type="button"
+                    onClick={() => setAuthModal({ mode: 'signup', role: 'admin' })}
+                    className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-sm font-semibold transition"
+                  >
+                    Teach on Coursify
+                  </button>
+                ) : (
+                  <Link
+                    to="/courses"
+                    className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-sm font-semibold transition"
+                  >
+                    Browse Catalog
+                  </Link>
+                )}
+              </div>
+
+              <div className="grid grid-cols-3 gap-4 pt-6 border-t border-slate-200/80 dark:border-slate-800 max-w-md">
                 <div>
-                  <div className="text-xs text-slate-400">Expert Instruction</div>
-                  <div className="text-sm font-extrabold text-white">Verified Creators</div>
+                  <div className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">3</div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400">Role Portals</div>
                 </div>
-              </div>
-
-              {/* Floating Badge 2 */}
-              <div className="absolute -top-6 -right-6 bg-indigo-600 border border-white/20 rounded-2xl p-4 hidden sm:flex items-center gap-3 shadow-xl animate-bounce pointer-events-none" style={{ animationDuration: '6s' }}>
-                <div className="bg-white/20 text-white p-2 rounded-xl text-xl font-bold">⚡</div>
                 <div>
-                  <div className="text-xs text-indigo-100 font-medium">New Feature</div>
-                  <div className="text-sm font-black text-white">Interactive Quizzes</div>
+                  <div className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">2h</div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400">Signed URLs</div>
+                </div>
+                <div>
+                  <div className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">OTP</div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400">Email Verified</div>
                 </div>
               </div>
             </div>
-          </div>
 
+            <div className="lg:col-span-6">
+              <div className="rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 p-2.5 shadow-xl shadow-slate-900/5 dark:shadow-black/30">
+                <img
+                  src="/hero_dashboard.png"
+                  alt="Coursify platform preview"
+                  className="rounded-2xl w-full h-auto object-cover border border-slate-200/60 dark:border-slate-800"
+                />
+              </div>
+            </div>
+          </div>
         </div>
-      </main>
+      </section>
+
+      {/* Platform Highlights */}
+      <section className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-12 py-14">
+        <div className="max-w-2xl mb-10 text-left">
+          <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+            Built end to end for real course delivery
+          </h2>
+          <p className="text-sm sm:text-base text-slate-600 dark:text-slate-400 mt-2">
+            Every layer from authentication and direct media uploads to playback security and moderation works together.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          {HIGHLIGHTS.map((item) => {
+            const Icon = item.icon;
+            return (
+              <div
+                key={item.title}
+                className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-left hover:shadow-md transition"
+              >
+                <div className="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mb-4">
+                  <Icon size={20} />
+                </div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white mb-1.5">
+                  {item.title}
+                </h3>
+                <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                  {item.description}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+      </section>
     </div>
   );
 }

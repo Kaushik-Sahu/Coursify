@@ -1,32 +1,47 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import api from '../api';
-import { toast } from 'sonner';
+import { useSetRecoilState } from 'recoil';
 import {
-  Users, UserCog, Trash2, RefreshCw, BookOpen, AlertCircle, Clock,
-  Search, ChevronLeft, ChevronRight, ShieldPlus, X, LogOut, ShieldAlert
+  Users,
+  UserCog,
+  Trash2,
+  RefreshCw,
+  BookOpen,
+  AlertCircle,
+  Clock,
+  Search,
+  ChevronLeft,
+  ChevronRight,
+  ShieldPlus,
+  X,
+  LogOut,
+  ShieldAlert,
+  Loader2,
 } from 'lucide-react';
+import { toast } from 'sonner';
+import api from '../api';
+import { userState } from '../store/atoms';
+import ConfirmModal from '../components/ConfirmModal';
+import { formatBytes, formatDate, getErrorMessage } from '../utils/format';
 
 const ITEMS_PER_PAGE = 15;
 
 export default function SuperAdminDashboard() {
   const location = useLocation();
   const navigate = useNavigate();
+  const setUser = useSetRecoilState(userState);
 
-  // Determine active tab from URL
-  const getTab = () => {
+  const getTab = useCallback(() => {
     if (location.pathname.includes('/users')) return 'users';
     if (location.pathname.includes('/creators')) return 'creators';
     if (location.pathname.includes('/reports')) return 'reports';
     return 'overview';
-  };
-  const [activeTab, setActiveTab] = useState(getTab());
+  }, [location.pathname]);
+  const [activeTab, setActiveTab] = useState(() => getTab());
 
-  // Stats
   const [stats, setStats] = useState({ users: 0, creators: 0, courses: 0, newReports: 0, inProgressReports: 0 });
   const [loadingStats, setLoadingStats] = useState(false);
 
-  // Users tab state
   const [users, setUsers] = useState([]);
   const [usersTotal, setUsersTotal] = useState(0);
   const [usersPage, setUsersPage] = useState(1);
@@ -34,7 +49,6 @@ export default function SuperAdminDashboard() {
   const [usersSearch, setUsersSearch] = useState('');
   const [usersLoading, setUsersLoading] = useState(false);
 
-  // Creators tab state
   const [creators, setCreators] = useState([]);
   const [creatorsTotal, setCreatorsTotal] = useState(0);
   const [creatorsPage, setCreatorsPage] = useState(1);
@@ -42,7 +56,6 @@ export default function SuperAdminDashboard() {
   const [creatorsSearch, setCreatorsSearch] = useState('');
   const [creatorsLoading, setCreatorsLoading] = useState(false);
 
-  // Reports tab state
   const [reports, setReports] = useState([]);
   const [reportsTotal, setReportsTotal] = useState(0);
   const [reportsPage, setReportsPage] = useState(1);
@@ -53,38 +66,34 @@ export default function SuperAdminDashboard() {
   const [reportEmailTarget, setReportEmailTarget] = useState('reporter');
   const [reportEmailMessage, setReportEmailMessage] = useState('');
   const [reportEmailLoading, setReportEmailLoading] = useState(false);
+  const [videoActionLoading, setVideoActionLoading] = useState(false);
 
-  // Action states
   const [actionLoading, setActionLoading] = useState(null);
-
-  // Elevate modal
-  const [elevateTarget, setElevateTarget] = useState(null); // { _id, username, email, type }
+  const [elevateTarget, setElevateTarget] = useState(null);
   const [elevateLoading, setElevateLoading] = useState(false);
+  const [confirmState, setConfirmState] = useState(null); // { type: 'user'|'creator'|'video', id?, label }
+  const [confirmLoading, setConfirmLoading] = useState(false);
 
-  // Debounce refs
   const usersDebounceRef = useRef(null);
   const creatorsDebounceRef = useRef(null);
 
-  // Sync tab with URL
   useEffect(() => {
     setActiveTab(getTab());
-  }, [location.pathname]);
+  }, [getTab]);
 
-  // ─── Fetch Stats ───
   const fetchStats = useCallback(async (forceRefresh = false) => {
     setLoadingStats(true);
     try {
       const res = await api.get(`/superadmin/stats${forceRefresh ? '?refresh=true' : ''}`);
       setStats(res.data.stats);
-      if (forceRefresh) toast.success('Statistics refreshed');
-    } catch {
-      toast.error('Failed to fetch statistics');
+      if (forceRefresh) toast.success('Statistics refreshed.');
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to fetch statistics.'));
     } finally {
       setLoadingStats(false);
     }
   }, []);
 
-  // ─── Fetch Users ───
   const fetchUsers = useCallback(async (page = 1, search = '') => {
     setUsersLoading(true);
     try {
@@ -95,14 +104,13 @@ export default function SuperAdminDashboard() {
       setUsersTotal(res.data.total || 0);
       setUsersPage(res.data.page || 1);
       setUsersTotalPages(res.data.totalPages || 1);
-    } catch {
-      toast.error('Failed to fetch users');
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to fetch users.'));
     } finally {
       setUsersLoading(false);
     }
   }, []);
 
-  // ─── Fetch Creators ───
   const fetchCreators = useCallback(async (page = 1, search = '') => {
     setCreatorsLoading(true);
     try {
@@ -113,14 +121,13 @@ export default function SuperAdminDashboard() {
       setCreatorsTotal(res.data.total || 0);
       setCreatorsPage(res.data.page || 1);
       setCreatorsTotalPages(res.data.totalPages || 1);
-    } catch {
-      toast.error('Failed to fetch creators');
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to fetch creators.'));
     } finally {
       setCreatorsLoading(false);
     }
   }, []);
 
-  // ─── Fetch Reports ───
   const fetchReports = useCallback(async (page = 1, status = 'Open') => {
     setReportsLoading(true);
     try {
@@ -131,71 +138,71 @@ export default function SuperAdminDashboard() {
       setReportsTotal(res.data.total || 0);
       setReportsPage(res.data.page || 1);
       setReportsTotalPages(res.data.totalPages || 1);
-    } catch {
-      toast.error('Failed to fetch reports');
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to fetch reports.'));
     } finally {
       setReportsLoading(false);
     }
   }, []);
 
-  // Initial load
+  // Load only the data needed for the currently visible tab.
   useEffect(() => {
-    fetchStats();
-    fetchUsers(1, '');
-    fetchCreators(1, '');
-    fetchReports(1, 'Open');
-  }, []);
+    if (activeTab === 'overview') fetchStats();
+    else if (activeTab === 'users') fetchUsers(1, '');
+    else if (activeTab === 'creators') fetchCreators(1, '');
+    else if (activeTab === 'reports') fetchReports(1, 'Open');
+  }, [activeTab, fetchStats, fetchUsers, fetchCreators, fetchReports]);
 
-  // ─── Debounced search handlers ───
   const handleUsersSearchChange = (value) => {
     setUsersSearch(value);
     clearTimeout(usersDebounceRef.current);
-    usersDebounceRef.current = setTimeout(() => {
-      fetchUsers(1, value);
-    }, 400);
+    usersDebounceRef.current = setTimeout(() => fetchUsers(1, value), 350);
   };
 
   const handleCreatorsSearchChange = (value) => {
     setCreatorsSearch(value);
     clearTimeout(creatorsDebounceRef.current);
-    creatorsDebounceRef.current = setTimeout(() => {
-      fetchCreators(1, value);
-    }, 400);
+    creatorsDebounceRef.current = setTimeout(() => fetchCreators(1, value), 350);
   };
 
-  // ─── Delete handler ───
-  const handleDelete = async (id, type) => {
-    if (!window.confirm(`Are you sure you want to delete this ${type}?`)) return;
-    setActionLoading(id);
+  const handleConfirmAction = async () => {
+    if (!confirmState) return;
+    setConfirmLoading(true);
     try {
-      await api.delete(`/superadmin/${type}/${id}`);
-      toast.success(`${type === 'user' ? 'User' : 'Creator'} deleted successfully`);
-      if (type === 'user') fetchUsers(usersPage, usersSearch);
-      else fetchCreators(creatorsPage, creatorsSearch);
-      fetchStats(true);
-    } catch {
-      toast.error(`Failed to delete ${type}`);
+      if (confirmState.type === 'user' || confirmState.type === 'creator') {
+        await api.delete(`/superadmin/${confirmState.type}/${confirmState.id}`);
+        toast.success(`${confirmState.type === 'user' ? 'User' : 'Creator'} deleted.`);
+        if (confirmState.type === 'user') fetchUsers(usersPage, usersSearch);
+        else fetchCreators(creatorsPage, creatorsSearch);
+        fetchStats(true);
+      } else if (confirmState.type === 'video' && selectedReport) {
+        await api.delete(`/superadmin/reports/${selectedReport._id}/video`);
+        toast.success('Video permanently deleted.');
+        setSelectedReport(null);
+        fetchReports(reportsPage, reportsStatusFilter);
+      }
+      setConfirmState(null);
+    } catch (err) {
+      toast.error(getErrorMessage(err, `Failed to delete ${confirmState.type}.`));
     } finally {
-      setActionLoading(null);
+      setConfirmLoading(false);
     }
   };
 
-  // ─── Update Report Status handler ───
   const handleUpdateReportStatus = async (id, newStatus) => {
     setActionLoading(id);
     try {
       await api.put(`/superadmin/reports/${id}/status`, { status: newStatus });
-      toast.success(`Report marked as ${newStatus}`);
+      toast.success(`Report marked as ${newStatus}.`);
       fetchReports(reportsPage, reportsStatusFilter);
-      fetchStats(true); // Update Open Reports count
-    } catch {
-      toast.error('Failed to update report status');
+      fetchStats();
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to update report status.'));
     } finally {
       setActionLoading(null);
     }
   };
 
-  // ─── Send Report Email handler ───
   const handleSendReportEmail = async (e) => {
     e.preventDefault();
     if (!reportEmailMessage.trim() || !selectedReport) return;
@@ -203,452 +210,389 @@ export default function SuperAdminDashboard() {
     try {
       await api.post(`/superadmin/reports/${selectedReport._id}/email`, {
         target: reportEmailTarget,
-        subject: `Coursify Support Update: Re: ${selectedReport.subject}`,
-        message: reportEmailMessage
+        subject: `Coursify Support: Re: ${selectedReport.subject}`,
+        message: reportEmailMessage.trim(),
       });
-      toast.success('Email sent successfully');
+      toast.success('Email sent successfully.');
       setReportEmailMessage('');
-    } catch {
-      toast.error('Failed to send email');
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to send email.'));
     } finally {
       setReportEmailLoading(false);
     }
   };
 
-  // ─── Video Actions ───
-  const handleBlockVideo = async () => {
+  const handleToggleBlockVideo = async () => {
     if (!selectedReport?.videoId) return;
+    setVideoActionLoading(true);
     try {
       const res = await api.put(`/superadmin/reports/${selectedReport._id}/video/toggle-block`);
       toast.success(res.data.message);
-      // We don't have to fully refetch all reports just to update modal UI, 
-      // but it's safest to just let them know it worked.
-    } catch {
-      toast.error('Failed to toggle video block');
+      const nextHidden = res.data.hidden;
+      setSelectedReport((prev) =>
+        prev ? { ...prev, videoId: { ...prev.videoId, hidden: nextHidden } } : null
+      );
+      setReports((prev) =>
+        prev.map((r) =>
+          r._id === selectedReport._id && r.videoId
+            ? { ...r, videoId: { ...r.videoId, hidden: nextHidden } }
+            : r
+        )
+      );
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to update video visibility.'));
+    } finally {
+      setVideoActionLoading(false);
     }
   };
 
-  const handleDeleteVideo = async () => {
-    if (!selectedReport?.videoId) return;
-    if (!window.confirm('Are you sure you want to permanently delete this video? This cannot be undone.')) return;
-    try {
-      await api.delete(`/superadmin/reports/${selectedReport._id}/video`);
-      toast.success('Video permanently deleted');
-      setSelectedReport(null);
-      fetchReports(reportsPage, reportsStatusFilter);
-    } catch {
-      toast.error('Failed to delete video');
-    }
-  };
-
-  // ─── Elevate to SuperAdmin handler ───
   const handleElevate = async () => {
     if (!elevateTarget) return;
     setElevateLoading(true);
     try {
-      const res = await api.post('/superadmin/elevate', { userId: elevateTarget._id });
-      toast.success(res.data.message || `${elevateTarget.username} elevated to SuperAdmin`);
+      const res = await api.post('/superadmin/elevate', {
+        userId: elevateTarget._id,
+        role: elevateTarget.type,
+      });
+      toast.success(res.data.message || `${elevateTarget.username} elevated to SuperAdmin.`);
       setElevateTarget(null);
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to elevate user');
+      toast.error(getErrorMessage(err, 'Failed to elevate account.'));
     } finally {
       setElevateLoading(false);
     }
   };
 
-  // ─── Tab navigation ───
   const handleTabChange = (tab) => {
     setActiveTab(tab);
     if (tab === 'overview') navigate('/superadmin/dashboard');
-    else if (tab === 'users') navigate('/superadmin/users');
-    else if (tab === 'creators') navigate('/superadmin/creators');
-    else if (tab === 'reports') navigate('/superadmin/reports');
+    else navigate(`/superadmin/${tab}`);
   };
 
-  // ─── Logout ───
   const handleLogout = async () => {
     try {
       await api.post('/superadmin/logout');
-    } catch { /* ignore */ }
-    localStorage.removeItem('accessToken');
-    localStorage.removeItem('type');
-    navigate('/superadmin/login');
+    } catch {
+      // Clear local session regardless.
+    } finally {
+      localStorage.removeItem('accessToken');
+      localStorage.removeItem('type');
+      setUser(null);
+      toast.success('Signed out.');
+      navigate('/superadmin/login');
+    }
   };
 
-  // ─── Helpers ───
-  const formatDate = (dateStr, id) => {
-    let d = dateStr ? new Date(dateStr) : id ? new Date(parseInt(id.substring(0, 8), 16) * 1000) : null;
-    if (!d) return '—';
-    return d.toLocaleDateString(undefined, {
-      year: 'numeric', month: 'short', day: 'numeric'
-    });
-  };
-
-  const formatStorage = (bytes) => {
-    if (!bytes && bytes !== 0) return '—';
-    const mb = bytes / (1024 * 1024);
-    if (mb >= 1024) return `${(mb / 1024).toFixed(1)} GB`;
-    return `${mb.toFixed(0)} MB`;
-  };
-
-  // ─────────────────────────────────────────
-  //  RENDER
-  // ─────────────────────────────────────────
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col animate-fade-in">
-
-      {/* ═══ Top Header ═══ */}
-      <header className="bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800 px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shrink-0">
+    <div className="min-h-[calc(100vh-4rem)] bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col animate-fade-in text-left">
+      <div className="bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800 px-5 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-extrabold tracking-tight">SuperAdmin Console</h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5">Platform Management Dashboard</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            Platform metrics, accounts, and content moderation
+          </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
           <button
+            type="button"
             onClick={() => fetchStats(true)}
             disabled={loadingStats}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 rounded-xl text-xs font-bold hover:bg-indigo-100 dark:hover:bg-indigo-900/40 transition border-0 cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 rounded-xl text-xs font-semibold hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition disabled:opacity-50"
           >
-            <RefreshCw size={14} className={loadingStats ? 'animate-spin' : ''} /> Refresh Stats
+            <RefreshCw size={14} className={loadingStats ? 'animate-spin' : ''} />
+            Refresh Stats
           </button>
           <button
+            type="button"
             onClick={handleLogout}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 rounded-xl text-xs font-bold hover:bg-red-100 dark:hover:bg-red-900/40 transition border border-red-100 dark:border-red-900/40 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 rounded-xl text-xs font-semibold hover:bg-rose-100 dark:hover:bg-rose-900/50 transition"
           >
             <LogOut size={14} /> Logout
           </button>
         </div>
-      </header>
-
-      {/* ═══ Tab Bar ═══ */}
-      <div className="bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800 px-4 sm:px-6 flex gap-0.5 shrink-0 overflow-x-auto">
-        {[
-          { key: 'overview', label: 'Overview', icon: <BookOpen size={15} /> },
-          { key: 'users', label: 'User Management', icon: <Users size={15} /> },
-          { key: 'creators', label: 'Creator Management', icon: <UserCog size={15} /> },
-          { key: 'reports', label: 'Reports', icon: <ShieldAlert size={15} /> },
-        ].map(tab => (
-          <button
-            key={tab.key}
-            onClick={() => handleTabChange(tab.key)}
-            className={`flex items-center gap-2 px-5 py-3.5 text-xs font-extrabold transition border-b-2 cursor-pointer bg-transparent border-l-0 border-r-0 border-t-0 ${
-              activeTab === tab.key
-                ? 'border-b-indigo-500 text-indigo-600 dark:text-indigo-400'
-                : 'border-b-transparent text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300'
-            }`}
-          >
-            {tab.icon} <span className="hidden sm:inline">{tab.label}</span>
-          </button>
-        ))}
       </div>
 
-      {/* ═══ Content ═══ */}
-      <div className="flex-grow p-4 sm:p-6 overflow-y-auto custom-scrollbar">
+      <div className="bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800 px-5 sm:px-6 flex gap-1 overflow-x-auto">
+        {[
+          { key: 'overview', label: 'Overview', icon: BookOpen },
+          { key: 'users', label: 'Users', icon: Users },
+          { key: 'creators', label: 'Creators', icon: UserCog },
+          { key: 'reports', label: 'Reports', icon: ShieldAlert },
+        ].map((tab) => {
+          const Icon = tab.icon;
+          const active = activeTab === tab.key;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => handleTabChange(tab.key)}
+              className={`inline-flex items-center gap-2 px-4 py-3 text-xs font-bold whitespace-nowrap border-b-2 transition ${
+                active
+                  ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400'
+                  : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+              }`}
+            >
+              <Icon size={15} />
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
 
-        {/* ════════════════════════════════════════ */}
-        {/*  OVERVIEW TAB                            */}
-        {/* ════════════════════════════════════════ */}
+      <div className="flex-grow p-5 sm:p-6">
         {activeTab === 'overview' && (
-          <div className="max-w-6xl mx-auto animate-fade-in">
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-5">
+          <div className="max-w-6xl mx-auto space-y-6">
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
               {[
-                { label: 'Total Users', value: stats.users, icon: <Users size={22} />, bg: 'bg-blue-100 dark:bg-blue-950/40', text: 'text-blue-600 dark:text-blue-400' },
-                { label: 'Total Creators', value: stats.creators, icon: <UserCog size={22} />, bg: 'bg-purple-100 dark:bg-purple-950/40', text: 'text-purple-600 dark:text-purple-400' },
-                { label: 'Total Courses', value: stats.courses, icon: <BookOpen size={22} />, bg: 'bg-indigo-100 dark:bg-indigo-950/40', text: 'text-indigo-600 dark:text-indigo-400' },
-                { label: 'Open Reports', value: stats.newReports, icon: <AlertCircle size={22} />, bg: 'bg-rose-100 dark:bg-rose-950/40', text: 'text-rose-600 dark:text-rose-400' },
-                { label: 'In Progress Reports', value: stats.inProgressReports, icon: <Clock size={22} />, bg: 'bg-amber-100 dark:bg-amber-950/40', text: 'text-amber-600 dark:text-amber-400' },
-              ].map(card => (
-                <div key={card.label} className="glassmorphism rounded-2xl p-4 sm:p-6 border border-white/50 dark:border-slate-800 hover:shadow-md transition flex flex-col justify-center">
-                  <div className="flex items-center gap-2 sm:gap-3 mb-2 sm:mb-3">
-                    <div className={`p-2 sm:p-2.5 rounded-xl ${card.bg} ${card.text}`}>{card.icon}</div>
-                    <span className="text-[10px] sm:text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">{card.label}</span>
+                { label: 'Total Users', value: stats.users, icon: Users, color: 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400' },
+                { label: 'Total Creators', value: stats.creators, icon: UserCog, color: 'bg-violet-50 dark:bg-violet-950/40 text-violet-600 dark:text-violet-400' },
+                { label: 'Total Courses', value: stats.courses, icon: BookOpen, color: 'bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400' },
+                { label: 'Open Reports', value: stats.newReports, icon: AlertCircle, color: 'bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400' },
+                { label: 'In Progress', value: stats.inProgressReports, icon: Clock, color: 'bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400' },
+              ].map((card) => {
+                const Icon = card.icon;
+                return (
+                  <div
+                    key={card.label}
+                    className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm"
+                  >
+                    <div className="flex items-center gap-2.5 mb-3">
+                      <div className={`p-2 rounded-xl ${card.color}`}>
+                        <Icon size={18} />
+                      </div>
+                      <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                        {card.label}
+                      </span>
+                    </div>
+                    <p className="text-3xl font-extrabold text-slate-900 dark:text-white">{card.value}</p>
                   </div>
-                  <p className="text-2xl sm:text-4xl font-extrabold">{card.value}</p>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
-            {/* Quick actions */}
-            <div className="mt-8 glassmorphism rounded-2xl p-6 border border-white/50 dark:border-slate-800">
-              <h3 className="text-sm font-extrabold mb-4 text-slate-700 dark:text-slate-300">Quick Actions</h3>
+            <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white mb-4">Quick Actions</h3>
               <div className="flex flex-wrap gap-3">
-                <button onClick={() => handleTabChange('users')} className="flex items-center gap-2 px-4 py-2.5 bg-blue-50 dark:bg-blue-950/30 text-blue-600 dark:text-blue-400 rounded-xl text-xs font-bold hover:bg-blue-100 dark:hover:bg-blue-900/30 transition border border-blue-100 dark:border-blue-900/30 cursor-pointer">
+                <button
+                  type="button"
+                  onClick={() => navigate('/superadmin/manage/users')}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 rounded-xl text-xs font-semibold hover:bg-blue-100 dark:hover:bg-blue-900/40 transition"
+                >
                   <Users size={14} /> Manage Users
                 </button>
-                <button onClick={() => handleTabChange('creators')} className="flex items-center gap-2 px-4 py-2.5 bg-purple-50 dark:bg-purple-950/30 text-purple-600 dark:text-purple-400 rounded-xl text-xs font-bold hover:bg-purple-100 dark:hover:bg-purple-900/30 transition border border-purple-100 dark:border-purple-900/30 cursor-pointer">
+                <button
+                  type="button"
+                  onClick={() => navigate('/superadmin/manage/creators')}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 rounded-xl text-xs font-semibold hover:bg-violet-100 dark:hover:bg-violet-900/40 transition"
+                >
                   <UserCog size={14} /> Manage Creators
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('/superadmin/manage/courses')}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 rounded-xl text-xs font-semibold hover:bg-indigo-100 dark:hover:bg-indigo-900/40 transition"
+                >
+                  <BookOpen size={14} /> Manage Courses
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleTabChange('reports')}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 rounded-xl text-xs font-semibold hover:bg-rose-100 dark:hover:bg-rose-900/40 transition"
+                >
+                  <ShieldAlert size={14} /> Review Reports
                 </button>
               </div>
             </div>
           </div>
         )}
 
-        {/* ════════════════════════════════════════ */}
-        {/*  USER MANAGEMENT TAB                     */}
-        {/* ════════════════════════════════════════ */}
-        {activeTab === 'users' && (
-          <div className="max-w-6xl mx-auto animate-fade-in">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
-              <div>
-                <h2 className="text-xl font-extrabold">User Management</h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{usersTotal} total users</p>
+        {(activeTab === 'users' || activeTab === 'creators') && (() => {
+          const isUsers = activeTab === 'users';
+          const items = isUsers ? users : creators;
+          const total = isUsers ? usersTotal : creatorsTotal;
+          const page = isUsers ? usersPage : creatorsPage;
+          const totalPages = isUsers ? usersTotalPages : creatorsTotalPages;
+          const searchVal = isUsers ? usersSearch : creatorsSearch;
+          const loading = isUsers ? usersLoading : creatorsLoading;
+          const onSearch = isUsers ? handleUsersSearchChange : handleCreatorsSearchChange;
+          const onPage = isUsers
+            ? (p) => fetchUsers(p, usersSearch)
+            : (p) => fetchCreators(p, creatorsSearch);
+
+          return (
+            <div className="max-w-6xl mx-auto">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
+                <div>
+                  <h2 className="text-xl font-bold">{isUsers ? 'Users' : 'Creators'}</h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">{total} total accounts</p>
+                </div>
+                <div className="relative w-full sm:w-72">
+                  <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="text"
+                    value={searchVal}
+                    onChange={(e) => onSearch(e.target.value)}
+                    placeholder="Search username or email..."
+                    className="w-full h-10 pl-9 pr-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                  />
+                  {searchVal && (
+                    <button
+                      type="button"
+                      onClick={() => onSearch('')}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                    >
+                      <X size={14} />
+                    </button>
+                  )}
+                </div>
               </div>
-              {/* Search Bar */}
-              <div className="relative w-full sm:w-80">
-                <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="text"
-                  value={usersSearch}
-                  onChange={(e) => handleUsersSearchChange(e.target.value)}
-                  placeholder="Search by username or email..."
-                  className="w-full h-10 pl-10 pr-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500/50 transition placeholder-slate-400"
-                />
-                {usersSearch && (
-                  <button onClick={() => handleUsersSearchChange('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer bg-transparent border-0 p-0">
-                    <X size={14} />
-                  </button>
+
+              <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 overflow-hidden shadow-sm">
+                {loading ? (
+                  <div className="p-12 text-center text-sm text-slate-400 flex items-center justify-center gap-2">
+                    <Loader2 size={16} className="animate-spin" /> Loading...
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse min-w-[680px]">
+                      <thead>
+                        <tr className="bg-slate-50 dark:bg-slate-950/50 border-b border-slate-200/70 dark:border-slate-800 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                          <th className="p-4">Username</th>
+                          <th className="p-4">Email</th>
+                          <th className="p-4">Auth</th>
+                          <th className="p-4">Joined</th>
+                          <th className="p-4">{isUsers ? 'Enrolled' : 'Storage'}</th>
+                          <th className="p-4 text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {items.length === 0 ? (
+                          <tr>
+                            <td colSpan={6} className="p-12 text-center text-sm text-slate-400">
+                              No {isUsers ? 'users' : 'creators'} found.
+                            </td>
+                          </tr>
+                        ) : (
+                          items.map((account) => (
+                            <tr
+                              key={account._id}
+                              className="border-b border-slate-100 dark:border-slate-800/60 hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition"
+                            >
+                              <td className="p-4 text-sm font-semibold">{account.username}</td>
+                              <td className="p-4 text-sm text-slate-500 dark:text-slate-400">{account.email}</td>
+                              <td className="p-4">
+                                <span
+                                  className={`px-2 py-0.5 text-[10px] font-bold rounded-md ${
+                                    account.googleId
+                                      ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
+                                      : 'bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300'
+                                  }`}
+                                >
+                                  {account.googleId ? 'Google' : 'Email'}
+                                </span>
+                              </td>
+                              <td className="p-4 text-sm text-slate-500 dark:text-slate-400">
+                                {formatDate(account.createdAt, account._id)}
+                              </td>
+                              <td className="p-4 text-xs font-bold">
+                                {isUsers ? (
+                                  <span className="bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md">
+                                    {account.enrolledCourses?.length || 0}
+                                  </span>
+                                ) : (
+                                  <span className="bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 px-2 py-0.5 rounded-md">
+                                    {formatBytes(account.storageUsed)}
+                                  </span>
+                                )}
+                              </td>
+                              <td className="p-4 text-right">
+                                <div className="inline-flex items-center gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setElevateTarget({
+                                        _id: account._id,
+                                        username: account.username,
+                                        email: account.email,
+                                        type: isUsers ? 'user' : 'creator',
+                                      })
+                                    }
+                                    className="p-2 rounded-lg text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-950/30 transition"
+                                    title="Elevate to SuperAdmin"
+                                  >
+                                    <ShieldPlus size={16} />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setConfirmState({
+                                        type: isUsers ? 'user' : 'creator',
+                                        id: account._id,
+                                        label: account.username,
+                                      })
+                                    }
+                                    className="p-2 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition"
+                                    title="Delete account"
+                                  >
+                                    <Trash2 size={16} />
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
+                {totalPages > 1 && (
+                  <div className="flex items-center justify-between px-5 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/30">
+                    <span className="text-xs text-slate-500">
+                      Page {page} of {totalPages} · {total} total
+                    </span>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        disabled={page <= 1 || loading}
+                        onClick={() => onPage(page - 1)}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-semibold disabled:opacity-40"
+                      >
+                        <ChevronLeft size={14} /> Prev
+                      </button>
+                      <button
+                        type="button"
+                        disabled={page >= totalPages || loading}
+                        onClick={() => onPage(page + 1)}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-semibold disabled:opacity-40"
+                      >
+                        Next <ChevronRight size={14} />
+                      </button>
+                    </div>
+                  </div>
                 )}
               </div>
             </div>
+          );
+        })()}
 
-            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm overflow-hidden">
-              {usersLoading ? (
-                <div className="p-12 text-center text-sm text-slate-400">Loading users...</div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse min-w-[700px]">
-                    <thead>
-                      <tr className="bg-slate-50 dark:bg-slate-950/50 border-b border-slate-100 dark:border-slate-800">
-                        <th className="p-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Username</th>
-                        <th className="p-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Email</th>
-                        <th className="p-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Auth</th>
-                        <th className="p-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Joined</th>
-                        <th className="p-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Courses</th>
-                        <th className="p-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-right">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {users.length === 0 ? (
-                        <tr>
-                          <td colSpan="6" className="p-12 text-center text-sm text-slate-400">
-                            {usersSearch ? 'No users match your search.' : 'No users found.'}
-                          </td>
-                        </tr>
-                      ) : users.map(user => (
-                        <tr key={user._id} className="border-b border-slate-50 dark:border-slate-800/50 hover:bg-slate-50/50 dark:hover:bg-slate-800/20 transition">
-                          <td className="p-4 font-semibold text-sm">{user.username}</td>
-                          <td className="p-4 text-sm text-slate-500 dark:text-slate-400">{user.email}</td>
-                          <td className="p-4">
-                            <span className={`px-2 py-1 text-[10px] font-bold rounded-md ${
-                              user.googleId
-                                ? 'bg-green-50 dark:bg-green-950/30 text-green-600 dark:text-green-400 border border-green-100 dark:border-green-900/40'
-                                : 'bg-indigo-50 dark:bg-indigo-950/30 text-indigo-600 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-900/40'
-                            }`}>
-                              {user.googleId ? 'Google' : 'Email'}
-                            </span>
-                          </td>
-                          <td className="p-4 text-sm text-slate-500 dark:text-slate-400">{formatDate(user.createdAt, user._id)}</td>
-                          <td className="p-4 text-sm text-slate-500 dark:text-slate-400">
-                            <span className="bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md text-xs font-bold">
-                              {user.enrolledCourses?.length || 0}
-                            </span>
-                          </td>
-                          <td className="p-4 text-right">
-                            <div className="flex items-center justify-end gap-1.5">
-                              <button
-                                onClick={() => setElevateTarget({ _id: user._id, username: user.username, email: user.email, type: 'user' })}
-                                className="p-2 rounded-lg text-amber-500 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/30 transition border-0 cursor-pointer bg-transparent"
-                                title="Elevate to SuperAdmin"
-                              >
-                                <ShieldPlus size={16} />
-                              </button>
-                              <button
-                                onClick={() => handleDelete(user._id, 'user')}
-                                disabled={actionLoading === user._id}
-                                className="p-2 rounded-lg text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 transition border-0 cursor-pointer bg-transparent disabled:opacity-40"
-                                title="Delete User"
-                              >
-                                <Trash2 size={16} />
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-
-              {/* Pagination Controls */}
-              {usersTotalPages > 1 && (
-                <div className="flex items-center justify-between px-5 py-3.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/30">
-                  <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">
-                    Page {usersPage} of {usersTotalPages} · {usersTotal} total
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => fetchUsers(usersPage - 1, usersSearch)}
-                      disabled={usersPage <= 1 || usersLoading}
-                      className="flex items-center gap-1 px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                    >
-                      <ChevronLeft size={14} /> Previous
-                    </button>
-                    <button
-                      onClick={() => fetchUsers(usersPage + 1, usersSearch)}
-                      disabled={usersPage >= usersTotalPages || usersLoading}
-                      className="flex items-center gap-1 px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                    >
-                      Next <ChevronRight size={14} />
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* ════════════════════════════════════════ */}
-        {/*  CREATOR MANAGEMENT TAB                  */}
-        {/* ════════════════════════════════════════ */}
-        {activeTab === 'creators' && (
-          <div className="max-w-6xl mx-auto animate-fade-in">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
-              <div>
-                <h2 className="text-xl font-extrabold">Creator Management</h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{creatorsTotal} total creators</p>
-              </div>
-              {/* Search Bar */}
-              <div className="relative w-full sm:w-80">
-                <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="text"
-                  value={creatorsSearch}
-                  onChange={(e) => handleCreatorsSearchChange(e.target.value)}
-                  placeholder="Search by username or email..."
-                  className="w-full h-10 pl-10 pr-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500/50 transition placeholder-slate-400"
-                />
-                {creatorsSearch && (
-                  <button onClick={() => handleCreatorsSearchChange('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer bg-transparent border-0 p-0">
-                    <X size={14} />
-                  </button>
-                )}
-              </div>
-            </div>
-
-            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm overflow-hidden">
-              {creatorsLoading ? (
-                <div className="p-12 text-center text-sm text-slate-400">Loading creators...</div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse min-w-[700px]">
-                    <thead>
-                      <tr className="bg-slate-50 dark:bg-slate-950/50 border-b border-slate-100 dark:border-slate-800">
-                        <th className="p-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Username</th>
-                        <th className="p-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Email</th>
-                        <th className="p-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Auth</th>
-                        <th className="p-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Joined</th>
-                        <th className="p-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Storage Used</th>
-                        <th className="p-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-right">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {creators.length === 0 ? (
-                        <tr>
-                          <td colSpan="6" className="p-12 text-center text-sm text-slate-400">
-                            {creatorsSearch ? 'No creators match your search.' : 'No creators found.'}
-                          </td>
-                        </tr>
-                      ) : creators.map(creator => (
-                        <tr key={creator._id} className="border-b border-slate-50 dark:border-slate-800/50 hover:bg-slate-50/50 dark:hover:bg-slate-800/20 transition">
-                          <td className="p-4 font-semibold text-sm">{creator.username}</td>
-                          <td className="p-4 text-sm text-slate-500 dark:text-slate-400">{creator.email}</td>
-                          <td className="p-4">
-                            <span className={`px-2 py-1 text-[10px] font-bold rounded-md ${
-                              creator.googleId
-                                ? 'bg-green-50 dark:bg-green-950/30 text-green-600 dark:text-green-400 border border-green-100 dark:border-green-900/40'
-                                : 'bg-indigo-50 dark:bg-indigo-950/30 text-indigo-600 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-900/40'
-                            }`}>
-                              {creator.googleId ? 'Google' : 'Email'}
-                            </span>
-                          </td>
-                          <td className="p-4 text-sm text-slate-500 dark:text-slate-400">{formatDate(creator.createdAt, creator._id)}</td>
-                          <td className="p-4 text-sm">
-                            <span className="bg-purple-50 dark:bg-purple-950/30 text-purple-600 dark:text-purple-400 px-2 py-0.5 rounded-md text-xs font-bold border border-purple-100 dark:border-purple-900/30">
-                              {formatStorage(creator.storageUsed)}
-                            </span>
-                          </td>
-                          <td className="p-4 text-right">
-                            <div className="flex items-center justify-end gap-1.5">
-                              <button
-                                onClick={() => setElevateTarget({ _id: creator._id, username: creator.username, email: creator.email, type: 'creator' })}
-                                className="p-2 rounded-lg text-amber-500 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/30 transition border-0 cursor-pointer bg-transparent"
-                                title="Elevate to SuperAdmin"
-                              >
-                                <ShieldPlus size={16} />
-                              </button>
-                              <button
-                                onClick={() => handleDelete(creator._id, 'creator')}
-                                disabled={actionLoading === creator._id}
-                                className="p-2 rounded-lg text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 transition border-0 cursor-pointer bg-transparent disabled:opacity-40"
-                                title="Delete Creator"
-                              >
-                                <Trash2 size={16} />
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-
-              {/* Pagination Controls */}
-              {creatorsTotalPages > 1 && (
-                <div className="flex items-center justify-between px-5 py-3.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/30">
-                  <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">
-                    Page {creatorsPage} of {creatorsTotalPages} · {creatorsTotal} total
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => fetchCreators(creatorsPage - 1, creatorsSearch)}
-                      disabled={creatorsPage <= 1 || creatorsLoading}
-                      className="flex items-center gap-1 px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                    >
-                      <ChevronLeft size={14} /> Previous
-                    </button>
-                    <button
-                      onClick={() => fetchCreators(creatorsPage + 1, creatorsSearch)}
-                      disabled={creatorsPage >= creatorsTotalPages || creatorsLoading}
-                      className="flex items-center gap-1 px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                    >
-                      Next <ChevronRight size={14} />
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* ════════════════════════════════════════ */}
-        {/*  REPORTS TAB                             */}
-        {/* ════════════════════════════════════════ */}
         {activeTab === 'reports' && (
-          <div className="max-w-7xl mx-auto animate-fade-in flex flex-col h-full">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+          <div className="max-w-7xl mx-auto">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
               <div>
-                <h2 className="text-xl font-extrabold tracking-tight">Reports Management</h2>
-                <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Review and resolve user reports on videos and courses.</p>
+                <h2 className="text-xl font-bold">Reports Management</h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Review flagged courses and videos, contact parties, and update status.
+                </p>
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2.5">
                 <select
                   value={reportsStatusFilter}
                   onChange={(e) => {
                     setReportsStatusFilter(e.target.value);
                     fetchReports(1, e.target.value);
                   }}
-                  className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-sm font-bold rounded-xl px-4 py-2 outline-none focus:ring-2 focus:ring-indigo-500/50 cursor-pointer"
+                  className="h-10 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-semibold rounded-xl px-3.5 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
                 >
                   <option value="">All Statuses</option>
                   <option value="Open">Open</option>
@@ -656,145 +600,164 @@ export default function SuperAdminDashboard() {
                   <option value="Resolved">Resolved</option>
                 </select>
                 <button
+                  type="button"
                   onClick={() => fetchReports(reportsPage, reportsStatusFilter)}
-                  className="p-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800 transition cursor-pointer"
-                  title="Refresh Reports"
+                  className="p-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800"
+                  title="Refresh"
                 >
-                  <RefreshCw size={18} className={reportsLoading ? 'animate-spin' : ''} />
+                  <RefreshCw size={16} className={reportsLoading ? 'animate-spin' : ''} />
                 </button>
               </div>
             </div>
 
-            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm overflow-hidden flex-grow flex flex-col">
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 overflow-hidden shadow-sm">
               {reportsLoading ? (
-                <div className="flex flex-col items-center justify-center p-16 text-slate-400">
-                  <RefreshCw size={32} className="animate-spin mb-4 opacity-50" />
-                  <p className="font-medium">Loading reports...</p>
+                <div className="p-12 text-center text-sm text-slate-400 flex items-center justify-center gap-2">
+                  <Loader2 size={16} className="animate-spin" /> Loading reports...
                 </div>
               ) : (
-                <div className="overflow-x-auto flex-grow custom-scrollbar">
-                  <table className="w-full text-left border-collapse">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse min-w-[780px]">
                     <thead>
-                      <tr className="bg-slate-50/50 dark:bg-slate-950/50 border-b border-slate-100 dark:border-slate-800">
-                        <th className="p-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">Reported By</th>
-                        <th className="p-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">Target</th>
-                        <th className="p-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">Issue</th>
-                        <th className="p-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">Status</th>
-                        <th className="p-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">Date</th>
-                        <th className="p-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-right whitespace-nowrap">Actions</th>
+                      <tr className="bg-slate-50 dark:bg-slate-950/50 border-b border-slate-200/70 dark:border-slate-800 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                        <th className="p-4">Reporter</th>
+                        <th className="p-4">Target</th>
+                        <th className="p-4">Issue</th>
+                        <th className="p-4">Status</th>
+                        <th className="p-4">Date</th>
+                        <th className="p-4 text-right">Actions</th>
                       </tr>
                     </thead>
                     <tbody>
                       {reports.length === 0 ? (
                         <tr>
-                          <td colSpan="6" className="p-12 text-center text-sm text-slate-400">
+                          <td colSpan={6} className="p-12 text-center text-sm text-slate-400">
                             No reports found.
                           </td>
                         </tr>
-                      ) : reports.map(report => (
-                        <tr key={report._id} className="border-b border-slate-50 dark:border-slate-800/50 hover:bg-slate-50/50 dark:hover:bg-slate-800/20 transition">
-                          <td className="p-4 text-sm">
-                            <span className="font-semibold">{report.reporterId?.username || 'Unknown'}</span>
-                            <br />
-                            <span className="text-xs text-slate-500">{report.reporterId?.email || ''}</span>
-                          </td>
-                          <td className="p-4 text-sm">
-                            {report.videoId ? (
-                              <div 
-                                className="cursor-pointer hover:underline text-indigo-600 dark:text-indigo-400"
-                                onClick={() => {
-                                  const cId = report.courseId?._id || report.courseId;
-                                  if (cId) navigate(`/course/${cId}?videoId=${report.videoId._id || report.videoId}`);
-                                  else toast.error('Course ID is missing for this older report.');
-                                }}
-                              >
-                                <span className="text-xs bg-indigo-100 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-400 px-1.5 py-0.5 rounded mr-1 font-bold no-underline inline-block">Video</span>
-                                {report.videoId.title || 'View Video'}
-                              </div>
-                            ) : report.courseId ? (
-                              <div
-                                className="cursor-pointer hover:underline text-emerald-600 dark:text-emerald-400"
-                                onClick={() => {
-                                  const cId = report.courseId?._id || report.courseId;
-                                  if (cId) navigate(`/course/${cId}`, { state: { preview: true } });
-                                }}
-                              >
-                                <span className="text-xs bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 px-1.5 py-0.5 rounded mr-1 font-bold no-underline inline-block">Course</span>
-                                {report.courseId.title || 'View Course'}
-                              </div>
-                            ) : (
-                              <span className="text-slate-400 italic">Unknown</span>
-                            )}
-                          </td>
-                          <td className="p-4">
-                            <div className="font-bold text-sm text-rose-600 dark:text-rose-400">{report.subject}</div>
-                            <div className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 max-w-xs">{report.description}</div>
-                          </td>
-                          <td className="p-4">
-                            <span className={`px-2 py-1 text-[10px] font-bold rounded-md ${
-                              report.status === 'Resolved'
-                                ? 'bg-green-50 dark:bg-green-950/30 text-green-600 dark:text-green-400 border border-green-100 dark:border-green-900/40'
-                                : report.status === 'In Progress'
-                                ? 'bg-amber-50 dark:bg-amber-950/30 text-amber-600 dark:text-amber-400 border border-amber-100 dark:border-amber-900/40'
-                                : 'bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400 border border-rose-100 dark:border-rose-900/40'
-                            }`}>
-                              {report.status}
-                            </span>
-                          </td>
-                          <td className="p-4 text-sm text-slate-500 dark:text-slate-400">{formatDate(report.createdAt, report._id)}</td>
-                          <td className="p-4 text-right">
-                            <div className="flex items-center justify-end gap-1.5">
-                              <button
-                                onClick={() => setSelectedReport(report)}
-                                className="px-2 py-1 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 rounded text-xs font-bold transition border-0 cursor-pointer"
-                              >
-                                View Details
-                              </button>
-                              {report.status !== 'Resolved' && (
+                      ) : (
+                        reports.map((report) => (
+                          <tr
+                            key={report._id}
+                            className="border-b border-slate-100 dark:border-slate-800/60 hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition"
+                          >
+                            <td className="p-4 text-sm">
+                              <div className="font-semibold">{report.reporterId?.username || 'Deleted'}</div>
+                              <div className="text-xs text-slate-500">{report.reporterId?.email || ''}</div>
+                            </td>
+                            <td className="p-4 text-sm">
+                              {report.videoId ? (
                                 <button
-                                  onClick={() => handleUpdateReportStatus(report._id, 'Resolved')}
-                                  disabled={actionLoading === report._id}
-                                  className="px-2 py-1 bg-green-500/10 hover:bg-green-500/20 text-green-600 dark:text-green-400 rounded text-xs font-bold transition border-0 cursor-pointer disabled:opacity-40"
+                                  type="button"
+                                  onClick={() => {
+                                    const cId = report.courseId?._id || report.courseId;
+                                    if (cId) navigate(`/course/${cId}?videoId=${report.videoId._id || report.videoId}`);
+                                  }}
+                                  className="text-indigo-600 dark:text-indigo-400 hover:underline text-left"
                                 >
-                                  Resolve
+                                  <span className="text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950/60 px-1.5 py-0.5 rounded mr-1.5">
+                                    Video
+                                  </span>
+                                  {report.videoId.title}
+                                  {report.videoId.hidden && (
+                                    <span className="ml-1.5 text-[10px] font-bold text-amber-600 dark:text-amber-400">
+                                      (Hidden)
+                                    </span>
+                                  )}
                                 </button>
-                              )}
-                              {report.status === 'Open' && (
+                              ) : report.courseId ? (
                                 <button
-                                  onClick={() => handleUpdateReportStatus(report._id, 'In Progress')}
-                                  disabled={actionLoading === report._id}
-                                  className="px-2 py-1 bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 rounded text-xs font-bold transition border-0 cursor-pointer disabled:opacity-40"
+                                  type="button"
+                                  onClick={() => navigate(`/course/${report.courseId._id || report.courseId}`, { state: { preview: true } })}
+                                  className="text-emerald-600 dark:text-emerald-400 hover:underline text-left"
                                 >
-                                  In Progress
+                                  <span className="text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/60 px-1.5 py-0.5 rounded mr-1.5">
+                                    Course
+                                  </span>
+                                  {report.courseId.title}
                                 </button>
+                              ) : (
+                                <span className="text-slate-400 italic">Removed</span>
                               )}
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
+                            </td>
+                            <td className="p-4 max-w-xs">
+                              <div className="text-sm font-bold text-rose-600 dark:text-rose-400">{report.subject}</div>
+                              <div className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2">{report.description}</div>
+                            </td>
+                            <td className="p-4">
+                              <span
+                                className={`px-2 py-0.5 text-[10px] font-bold rounded-md whitespace-nowrap ${
+                                  report.status === 'Resolved'
+                                    ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
+                                    : report.status === 'In Progress'
+                                    ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300'
+                                    : 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300'
+                                }`}
+                              >
+                                {report.status}
+                              </span>
+                            </td>
+                            <td className="p-4 text-xs text-slate-500 whitespace-nowrap">
+                              {formatDate(report.createdAt, report._id)}
+                            </td>
+                            <td className="p-4 text-right whitespace-nowrap">
+                              <div className="inline-flex gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedReport(report)}
+                                  className="px-2.5 py-1 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 rounded-lg text-xs font-semibold hover:bg-indigo-100"
+                                >
+                                  Details
+                                </button>
+                                {report.status === 'Open' && (
+                                  <button
+                                    type="button"
+                                    disabled={actionLoading === report._id}
+                                    onClick={() => handleUpdateReportStatus(report._id, 'In Progress')}
+                                    className="px-2.5 py-1 bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 rounded-lg text-xs font-semibold disabled:opacity-40"
+                                  >
+                                    In Progress
+                                  </button>
+                                )}
+                                {report.status !== 'Resolved' && (
+                                  <button
+                                    type="button"
+                                    disabled={actionLoading === report._id}
+                                    onClick={() => handleUpdateReportStatus(report._id, 'Resolved')}
+                                    className="px-2.5 py-1 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 rounded-lg text-xs font-semibold disabled:opacity-40"
+                                  >
+                                    Resolve
+                                  </button>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        ))
+                      )}
                     </tbody>
                   </table>
                 </div>
               )}
 
-              {/* Pagination Controls */}
               {reportsTotalPages > 1 && (
-                <div className="flex items-center justify-between px-5 py-3.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/30">
-                  <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                <div className="flex items-center justify-between px-5 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/30">
+                  <span className="text-xs text-slate-500">
                     Page {reportsPage} of {reportsTotalPages} · {reportsTotal} total
                   </span>
-                  <div className="flex items-center gap-2">
+                  <div className="flex gap-2">
                     <button
-                      onClick={() => fetchReports(reportsPage - 1, reportsStatusFilter)}
+                      type="button"
                       disabled={reportsPage <= 1 || reportsLoading}
-                      className="flex items-center gap-1 px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                      onClick={() => fetchReports(reportsPage - 1, reportsStatusFilter)}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-semibold disabled:opacity-40"
                     >
-                      <ChevronLeft size={14} /> Previous
+                      <ChevronLeft size={14} /> Prev
                     </button>
                     <button
-                      onClick={() => fetchReports(reportsPage + 1, reportsStatusFilter)}
+                      type="button"
                       disabled={reportsPage >= reportsTotalPages || reportsLoading}
-                      className="flex items-center gap-1 px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                      onClick={() => fetchReports(reportsPage + 1, reportsStatusFilter)}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-semibold disabled:opacity-40"
                     >
                       Next <ChevronRight size={14} />
                     </button>
@@ -804,45 +767,47 @@ export default function SuperAdminDashboard() {
             </div>
           </div>
         )}
-
       </div>
 
-      {/* ═══ Elevate to SuperAdmin Confirmation Modal ═══ */}
+      {/* Elevate Modal */}
       {elevateTarget && (
-        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-[200] flex items-center justify-center p-4 animate-fade-in">
-          <div className="bg-white dark:bg-slate-900 rounded-3xl p-7 w-full max-w-md border border-slate-200 dark:border-slate-800 shadow-2xl">
-            <div className="flex items-center gap-3 mb-5">
-              <div className="p-2.5 bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 rounded-xl">
-                <ShieldPlus size={22} />
+        <div
+          className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[200] flex items-center justify-center p-4 animate-fade-in"
+          onClick={() => !elevateLoading && setElevateTarget(null)}
+        >
+          <div
+            className="bg-white dark:bg-slate-900 rounded-3xl p-6 w-full max-w-md border border-slate-200 dark:border-slate-800 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-3 mb-4">
+              <div className="p-2.5 bg-amber-50 dark:bg-amber-950/40 text-amber-600 rounded-xl">
+                <ShieldPlus size={20} />
               </div>
-              <h3 className="text-lg font-extrabold">Elevate to SuperAdmin</h3>
+              <h3 className="text-lg font-bold">Elevate to SuperAdmin</h3>
             </div>
-
-            <div className="bg-slate-50 dark:bg-slate-950/40 rounded-xl p-4 mb-5 border border-slate-100 dark:border-slate-800">
-              <p className="text-sm text-slate-600 dark:text-slate-300 mb-1">
-                <span className="font-bold text-slate-800 dark:text-white">{elevateTarget.username}</span>
-              </p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">{elevateTarget.email}</p>
-              <p className="text-[10px] text-slate-400 mt-1.5 uppercase font-bold tracking-wider">
-                Current role: {elevateTarget.type === 'creator' ? 'Creator' : 'User'}
+            <div className="bg-slate-50 dark:bg-slate-950/60 rounded-xl p-3.5 mb-4 border border-slate-200/70 dark:border-slate-800">
+              <p className="text-sm font-bold">{elevateTarget.username}</p>
+              <p className="text-xs text-slate-500">{elevateTarget.email}</p>
+              <p className="text-[10px] text-slate-400 uppercase font-bold mt-1">
+                Role: {elevateTarget.type === 'creator' ? 'Creator' : 'User'}
               </p>
             </div>
-
-            <p className="text-sm text-slate-600 dark:text-slate-400 mb-6 leading-relaxed">
-              This will grant <strong className="text-slate-800 dark:text-white">{elevateTarget.username}</strong> full SuperAdmin privileges. This action creates a new SuperAdmin account using their existing credentials. The original account remains unchanged.
+            <p className="text-xs text-slate-600 dark:text-slate-400 mb-5 leading-relaxed">
+              Creates a SuperAdmin account with this user&apos;s existing password hash. Google-only accounts without a password cannot be elevated.
             </p>
-
-            <div className="flex gap-3">
+            <div className="flex gap-2.5">
               <button
+                type="button"
                 onClick={() => setElevateTarget(null)}
-                className="flex-1 py-3 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-bold hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer border-0"
+                className="flex-1 py-2.5 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold"
               >
                 Cancel
               </button>
               <button
-                onClick={handleElevate}
+                type="button"
                 disabled={elevateLoading}
-                className="flex-1 py-3 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-bold transition cursor-pointer border-0 disabled:opacity-50 shadow-md shadow-amber-500/20"
+                onClick={handleElevate}
+                className="flex-1 py-2.5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-semibold disabled:opacity-50"
               >
                 {elevateLoading ? 'Elevating...' : 'Confirm Elevation'}
               </button>
@@ -851,123 +816,149 @@ export default function SuperAdminDashboard() {
         </div>
       )}
 
-      {/* ═══ Report Details & Email Modal ═══ */}
+      {/* Report Detail Modal */}
       {selectedReport && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[200] flex items-center justify-center p-4 animate-fade-in">
-          <div className="bg-white dark:bg-slate-900 rounded-3xl p-7 w-full max-w-2xl border border-slate-200 dark:border-slate-800 shadow-2xl max-h-[90vh] overflow-y-auto custom-scrollbar flex flex-col">
-            <div className="flex items-center justify-between mb-5">
-              <div className="flex items-center gap-3">
-                <div className="p-2.5 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 rounded-xl">
-                  <ShieldAlert size={22} />
-                </div>
-                <h3 className="text-xl font-extrabold text-slate-800 dark:text-white">Report Details</h3>
-              </div>
+        <div
+          className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[200] flex items-center justify-center p-4 animate-fade-in"
+          onClick={() => setSelectedReport(null)}
+        >
+          <div
+            className="bg-white dark:bg-slate-900 rounded-3xl p-6 w-full max-w-xl border border-slate-200 dark:border-slate-800 shadow-2xl max-h-[90vh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-bold flex items-center gap-2">
+                <ShieldAlert size={18} className="text-indigo-500" />
+                Report Details
+              </h3>
               <button
+                type="button"
                 onClick={() => setSelectedReport(null)}
-                className="p-2 bg-slate-100 dark:bg-slate-800 text-slate-500 rounded-full hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer border-0"
+                className="p-1.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500"
               >
-                <X size={18} />
+                <X size={16} />
               </button>
             </div>
 
-            <div className="bg-slate-50 dark:bg-slate-950/40 rounded-2xl p-5 mb-6 border border-slate-100 dark:border-slate-800/60">
-              <div className="mb-4 pb-4 border-b border-slate-200 dark:border-slate-800/60">
-                <p className="text-xs text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider mb-1">Subject</p>
-                <p className="text-base font-bold text-slate-800 dark:text-white">{selectedReport.subject}</p>
+            <div className="bg-slate-50 dark:bg-slate-950/60 rounded-2xl p-4 mb-5 border border-slate-200/70 dark:border-slate-800 space-y-3 text-sm">
+              <div>
+                <p className="text-[11px] text-slate-400 font-bold uppercase">Subject</p>
+                <p className="font-bold">{selectedReport.subject}</p>
               </div>
-              <div className="mb-4 pb-4 border-b border-slate-200 dark:border-slate-800/60">
-                <p className="text-xs text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider mb-2">Description</p>
-                <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-wrap">{selectedReport.description}</p>
+              <div>
+                <p className="text-[11px] text-slate-400 font-bold uppercase">Description</p>
+                <p className="text-slate-600 dark:text-slate-300 whitespace-pre-wrap">{selectedReport.description}</p>
               </div>
-              <div className="flex flex-wrap gap-x-8 gap-y-4">
+              <div className="flex flex-wrap gap-6 pt-2 border-t border-slate-200/70 dark:border-slate-800 text-xs">
                 <div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider mb-1">Reporter</p>
-                  <p className="text-sm font-semibold">{selectedReport.reporterId?.username} ({selectedReport.reporterId?.email})</p>
+                  <span className="text-slate-400 block">Reporter</span>
+                  <span className="font-semibold">
+                    {selectedReport.reporterId?.username || 'Deleted'} ({selectedReport.reporterId?.email || '—'})
+                  </span>
                 </div>
                 <div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider mb-1">Target</p>
-                  <p className="text-sm font-semibold">
-                    {selectedReport.courseId ? selectedReport.courseId.title : 'Unknown Course'}
-                    {selectedReport.videoId ? ` > ${selectedReport.videoId.title}` : ''}
-                  </p>
+                  <span className="text-slate-400 block">Target</span>
+                  <span className="font-semibold">
+                    {selectedReport.courseId?.title || 'Unknown'}
+                    {selectedReport.videoId ? ` › ${selectedReport.videoId.title}` : ''}
+                  </span>
                 </div>
               </div>
             </div>
 
-            <div className="flex flex-col gap-3 mb-4">
-              <h4 className="font-bold text-sm text-slate-800 dark:text-white">Contact Parties via Email</h4>
-              
-              <div className="flex gap-4">
-                <label className="flex items-center gap-2 cursor-pointer text-sm">
+            <form onSubmit={handleSendReportEmail} className="space-y-3 mb-5">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">Send Email Update</h4>
+              <div className="flex gap-4 text-xs">
+                <label className="flex items-center gap-1.5 cursor-pointer">
                   <input
                     type="radio"
                     name="emailTarget"
-                    value="reporter"
                     checked={reportEmailTarget === 'reporter'}
                     onChange={() => setReportEmailTarget('reporter')}
-                    className="accent-indigo-500"
+                    className="accent-indigo-600"
                   />
-                  <span>Email Reporter</span>
+                  Reporter
                 </label>
-                <label className="flex items-center gap-2 cursor-pointer text-sm">
+                <label className="flex items-center gap-1.5 cursor-pointer">
                   <input
                     type="radio"
                     name="emailTarget"
-                    value="creator"
                     checked={reportEmailTarget === 'creator'}
                     onChange={() => setReportEmailTarget('creator')}
-                    className="accent-indigo-500"
+                    className="accent-indigo-600"
                   />
-                  <span>Email Course Creator</span>
+                  Course Creator
                 </label>
               </div>
-
               <textarea
                 value={reportEmailMessage}
                 onChange={(e) => setReportEmailMessage(e.target.value)}
-                placeholder={`Write your message to the ${reportEmailTarget} here...`}
-                className="w-full min-h-[120px] p-4 text-sm bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 outline-none resize-y"
+                rows={4}
+                placeholder={`Write a message to the ${reportEmailTarget}...`}
+                className="w-full p-3 text-sm bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 resize-y"
               />
-            </div>
+              <button
+                type="submit"
+                disabled={reportEmailLoading || !reportEmailMessage.trim()}
+                className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold disabled:opacity-50"
+              >
+                {reportEmailLoading ? 'Sending...' : 'Send Email'}
+              </button>
+            </form>
 
             {selectedReport.videoId && (
-              <div className="flex flex-col gap-3 mb-4 pt-4 border-t border-slate-100 dark:border-slate-800/60">
-                <h4 className="font-bold text-sm text-slate-800 dark:text-white">Video Moderation Actions</h4>
-                <div className="flex gap-3">
+              <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                  Video Moderation · Currently {selectedReport.videoId.hidden ? 'Hidden' : 'Visible'}
+                </h4>
+                <div className="flex flex-wrap gap-2.5">
                   <button
-                    onClick={handleBlockVideo}
-                    className="px-4 py-2 bg-amber-100 dark:bg-amber-900/30 hover:bg-amber-200 dark:hover:bg-amber-900/50 text-amber-700 dark:text-amber-400 rounded-xl text-xs font-bold transition cursor-pointer border-0"
+                    type="button"
+                    disabled={videoActionLoading}
+                    onClick={handleToggleBlockVideo}
+                    className="px-4 py-2 bg-amber-100 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 rounded-xl text-xs font-semibold disabled:opacity-50"
                   >
-                    Toggle Block (Hide)
+                    {selectedReport.videoId.hidden ? 'Restore Video' : 'Hide Video'}
                   </button>
                   <button
-                    onClick={handleDeleteVideo}
-                    className="px-4 py-2 bg-rose-100 dark:bg-rose-900/30 hover:bg-rose-200 dark:hover:bg-rose-900/50 text-rose-700 dark:text-rose-400 rounded-xl text-xs font-bold transition cursor-pointer border-0"
+                    type="button"
+                    onClick={() =>
+                      setConfirmState({
+                        type: 'video',
+                        label: selectedReport.videoId.title,
+                      })
+                    }
+                    className="px-4 py-2 bg-rose-100 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 rounded-xl text-xs font-semibold"
                   >
-                    Permanently Delete
+                    Delete Video Permanently
                   </button>
                 </div>
               </div>
             )}
-
-            <div className="flex justify-end gap-3 mt-auto pt-4 border-t border-slate-100 dark:border-slate-800/60">
-              <button
-                onClick={() => setSelectedReport(null)}
-                className="px-5 py-2.5 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-bold hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer border-0"
-              >
-                Close
-              </button>
-              <button
-                onClick={handleSendReportEmail}
-                disabled={reportEmailLoading || !reportEmailMessage.trim()}
-                className="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition cursor-pointer border-0 disabled:opacity-50 flex items-center gap-2 shadow-md shadow-indigo-600/20"
-              >
-                {reportEmailLoading ? 'Sending...' : 'Send Email'}
-              </button>
-            </div>
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        open={Boolean(confirmState)}
+        title={`Delete ${confirmState?.type === 'creator' ? 'Creator' : confirmState?.type === 'video' ? 'Video' : 'User'}`}
+        message={
+          confirmState?.type === 'creator' ? (
+            <>
+              Permanently delete creator <strong className="text-slate-900 dark:text-white">{confirmState.label}</strong> and
+              all of their courses and videos?
+            </>
+          ) : (
+            <>
+              Permanently delete <strong className="text-slate-900 dark:text-white">{confirmState?.label}</strong>? This action cannot be undone.
+            </>
+          )
+        }
+        confirmLabel="Permanently Delete"
+        loading={confirmLoading}
+        onConfirm={handleConfirmAction}
+        onCancel={() => setConfirmState(null)}
+      />
     </div>
   );
 }

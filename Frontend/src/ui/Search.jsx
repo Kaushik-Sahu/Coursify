@@ -1,47 +1,49 @@
-import { useState, useEffect } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
-import { Magicon } from "../icons/Magicon";
+import { useState, useEffect } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Search as SearchIcon, X } from 'lucide-react';
 
-/**
- * A functional search input component that updates search query params
- * and navigates to the Courses page to display filtered results.
- */
 export function Search() {
-    const navigate = useNavigate();
-    const [searchParams] = useSearchParams();
-    const currentSearch = searchParams.get('search') || '';
-    const [query, setQuery] = useState(currentSearch);
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const currentSearch = searchParams.get('search') || '';
+  const [query, setQuery] = useState(currentSearch);
 
-    // Sync input with search params if the URL changes directly (e.g. going back or navigating away)
-    useEffect(() => {
-        setQuery(currentSearch);
-    }, [currentSearch]);
+  useEffect(() => {
+    setQuery(currentSearch);
+  }, [currentSearch]);
 
-    function handleSearch(e) {
-        e.preventDefault();
-        const trimmedQuery = query.trim();
-        if (trimmedQuery) {
-            navigate(`/courses?search=${encodeURIComponent(trimmedQuery)}`);
-        } else {
-            navigate('/courses');
-        }
-    }
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    const trimmed = query.trim();
+    navigate(trimmed ? `/courses?search=${encodeURIComponent(trimmed)}` : '/courses');
+  };
 
-    return (
-        <form onSubmit={handleSearch} className="flex m-2">
-            <input 
-                type="text" 
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search for courses..." 
-                className="bg-[#f6f7f9] dark:bg-slate-900 w-full sm:w-72 md:w-96 h-11 pl-4 text-left rounded-l-full border border-r-0 border-[#64748b] dark:border-slate-700 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/20 focus:bg-white dark:focus:bg-slate-950 transition-all text-slate-800 dark:text-slate-100"
-            />
-            <button 
-                type="submit"
-                className="bg-[#f6f7f9] dark:bg-slate-900 text-slate-600 dark:text-slate-400 w-12 h-11 p-2 rounded-r-full border border-l-0 border-[#64748b] dark:border-slate-700 hover:scale-105 transition-transform duration-200 cursor-pointer flex items-center justify-center hover:bg-slate-200 dark:hover:bg-slate-800"
-            >
-                <Magicon />
-            </button>
-        </form>
-    );
+  const handleClear = () => {
+    setQuery('');
+    if (currentSearch) navigate('/courses');
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="relative flex items-center w-full max-w-xs md:max-w-sm">
+      <SearchIcon size={16} className="absolute left-3.5 text-slate-400 pointer-events-none" />
+      <input
+        type="text"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder="Search courses..."
+        aria-label="Search courses"
+        className="w-full h-10 pl-10 pr-8 rounded-full bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-sm text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 focus:bg-white dark:focus:bg-slate-950 transition"
+      />
+      {query && (
+        <button
+          type="button"
+          onClick={handleClear}
+          className="absolute right-3 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+          aria-label="Clear search"
+        >
+          <X size={14} />
+        </button>
+      )}
+    </form>
+  );
 }

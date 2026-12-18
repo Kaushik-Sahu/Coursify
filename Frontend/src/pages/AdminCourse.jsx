@@ -1,126 +1,103 @@
-/**
- * @fileoverview This file defines the AdminCourse page component.
- * It allows administrators to view, edit, and delete specific course details.
- */
-
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
-import api from '../api';
-import { Button } from '../ui/button';
-import { Back } from '../icons/Back';
-
-import { AlertTriangle, Trash2, X, ImagePlus, Loader2 } from 'lucide-react';
 import axios from 'axios';
+import { ChevronLeft, ImagePlus, Loader2, Trash2, Video } from 'lucide-react';
 import { toast } from 'sonner';
+import api from '../api';
+import ConfirmModal from '../components/ConfirmModal';
+import { FALLBACK_COURSE_IMAGE, formatPrice, getErrorMessage } from '../utils/format';
 
-/**
- * The AdminCourse page component.
- * Displays and manages details for a single course, allowing admins to update or delete it.
- */
 export function AdminCourse() {
   const { courseId } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
 
-  const [course, setCourse] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [isEditing, setIsEditing] = useState(false);
-  
-  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
-  const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const [course, setCourse] = useState(location.state?.course || null);
+  const [loading, setLoading] = useState(!location.state?.course);
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
-  // State for form fields
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [price, setPrice] = useState('');
-  const [imageLink, setImageLink] = useState('');
-  const [published, setPublished] = useState(false);
- 
+  const [title, setTitle] = useState(location.state?.course?.title || '');
+  const [description, setDescription] = useState(location.state?.course?.description || '');
+  const [price, setPrice] = useState(location.state?.course?.price ?? 0);
+  const [imageLink, setImageLink] = useState(location.state?.course?.image || '');
+  const [published, setPublished] = useState(Boolean(location.state?.course?.published));
+
   useEffect(() => {
-    /**
-     * Fetches course details from the API if not provided via location state.
-     */
-    const fetchCourse = async () => {
-      try {
-        const response = await api.get(`/admin/courses/${courseId}`);
-        const fetchedCourse = response.data.course;
-        setCourse(fetchedCourse);
-        setTitle(fetchedCourse.title);
-        setDescription(fetchedCourse.description);
-        setPrice(fetchedCourse.price);
-        setImageLink(fetchedCourse.image);
-        setPublished(fetchedCourse.published);
-      } catch (err) {
-        setError('Failed to fetch course details.');
-        console.error("Error fetching course:", err);
-      } finally {
-        setLoading(false);
-      }
+    if (location.state?.course) return;
+
+    let cancelled = false;
+    api
+      .get(`/admin/courses/${courseId}`)
+      .then((res) => {
+        if (cancelled) return;
+        const fetched = res.data.course;
+        setCourse(fetched);
+        setTitle(fetched.title || '');
+        setDescription(fetched.description || '');
+        setPrice(fetched.price ?? 0);
+        setImageLink(fetched.image || '');
+        setPublished(Boolean(fetched.published));
+      })
+      .catch((err) => {
+        if (!cancelled) setError(getErrorMessage(err, 'Failed to fetch course details.'));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
     };
+  }, [courseId, location.state]);
 
-    // Prioritize course data from location.state if available (e.g., navigated from a list).
-    if (location.state && location.state.course) {
-      const fetchedCourse = location.state.course;
-      setCourse(fetchedCourse);
-      setTitle(fetchedCourse.title);
-      setDescription(fetchedCourse.description);
-      setPrice(fetchedCourse.price);
-      setImageLink(fetchedCourse.image);
-      setPublished(fetchedCourse.published);
-      setLoading(false);
-    } else {
-      // Fallback: if direct state is not available (e.g., direct URL access), fetch from API.
-      fetchCourse();
+  const handleSave = async (e) => {
+    e.preventDefault();
+    const numericPrice = Number(price);
+    if (!title.trim()) {
+      toast.error('Course title is required.');
+      return;
     }
-  }, [courseId, location.state]); // Depend on courseId and location.state
-
-  /**
-   * Handles saving updated course details to the backend.
-   */
-  const handleSave = async () => {
-    try {
-      await api.put(
-        `/admin/courses/${courseId}`,
-        {
-          title,
-          description,
-          price: Number(price),
-          image: imageLink,
-          published,
-        }
-      );
-      toast.success("Course updated successfully");
-      setIsEditing(false);
-    } catch (err) {
-      toast.error('Failed to update course.');
-      console.error("Error updating course:", err);
-    } finally {
-      
-    }
-  };
-
-  /**
-   * Handles deleting the current course from the backend.
-   */
-  const handleDelete = () => {
-    setIsDeleteDialogOpen(true);
-  };
-
-  const handleImageUpload = async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-
-    if (file.size > 10 * 1024 * 1024) {
-      toast.error('Image must be less than 10MB');
-      
+    if (!Number.isFinite(numericPrice) || numericPrice < 0) {
+      toast.error('Price must be 0 or greater.');
       return;
     }
 
-    setIsUploadingImage(true);
+    setSaving(true);
     try {
-      const sigResponse = await api.post('/admin/upload-signature', { resourceType: 'image' });
-      const { signature, timestamp, api_key, cloud_name, folder } = sigResponse.data;
+      const res = await api.put(`/admin/courses/${courseId}`, {
+        title: title.trim(),
+        description: description.trim(),
+        price: numericPrice,
+        image: imageLink.trim(),
+        published,
+      });
+      const updated = res.data.course;
+      setCourse(updated);
+      setImageLink(updated.image || '');
+      toast.success('Course details saved.');
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to update course.'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleImageUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error('Thumbnail must be under 10 MB.');
+      return;
+    }
+
+    setUploadingImage(true);
+    try {
+      const sigRes = await api.post('/admin/upload-signature', { resourceType: 'image' });
+      const { signature, timestamp, api_key, cloud_name, folder, type } = sigRes.data;
 
       const formData = new FormData();
       formData.append('file', file);
@@ -128,269 +105,261 @@ export function AdminCourse() {
       formData.append('timestamp', timestamp);
       formData.append('signature', signature);
       formData.append('folder', folder);
-      formData.append('type', 'authenticated');
+      formData.append('type', type || 'upload');
 
-      const cloudinaryResponse = await axios.post(
+      const uploadRes = await axios.post(
         `https://api.cloudinary.com/v1_1/${cloud_name}/image/upload`,
-        formData,
-        { headers: { 'Content-Type': 'multipart/form-data' } }
+        formData
       );
-
-      setImageLink(cloudinaryResponse.data.secure_url);
-      toast.success('Thumbnail uploaded! Remember to Save Changes.');
+      setImageLink(uploadRes.data.secure_url);
+      toast.success('Thumbnail uploaded. Click Save Changes to apply.');
     } catch (err) {
-      console.error(err);
-      toast.error('Failed to upload thumbnail');
+      toast.error(getErrorMessage(err, 'Failed to upload thumbnail.'));
     } finally {
-      setIsUploadingImage(false);
-      
+      setUploadingImage(false);
+      e.target.value = '';
     }
   };
 
   const confirmDelete = async () => {
-    setIsDeleteDialogOpen(false);
+    setDeleting(true);
     try {
-        await api.delete(`/admin/courses/${courseId}`);
-        toast.success('Course deleted successfully');
-        setTimeout(() => {
-            navigate('/admin/your-courses'); // Redirect after successful deletion
-        }, 2000);
+      await api.delete(`/admin/courses/${courseId}`);
+      toast.success('Course deleted successfully.');
+      navigate('/admin/your-courses');
     } catch (err) {
-        toast.error('Failed to delete course.');
-        console.error("Error deleting course:", err);
-    } finally {
-        
+      toast.error(getErrorMessage(err, 'Failed to delete course.'));
+      setDeleting(false);
     }
   };
 
   if (loading) {
-    return <div className="text-center m-6">Loading...</div>;
+    return (
+      <div className="flex items-center justify-center py-24 text-sm text-slate-500 gap-2">
+        <Loader2 size={18} className="animate-spin text-indigo-600" />
+        Loading course...
+      </div>
+    );
   }
 
-  if (error) {
-    return <div className="text-center text-red-500 m-6">{error}</div>;
-  }
-
-  if (!course) {
-    return <div className="text-center m-6">Course not found.</div>;
+  if (error || !course) {
+    return (
+      <div className="text-center py-24 px-4">
+        <p className="text-rose-600 dark:text-rose-400 text-sm font-medium mb-4">
+          {error || 'Course not found.'}
+        </p>
+        <button
+          type="button"
+          onClick={() => navigate('/admin/your-courses')}
+          className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold"
+        >
+          Back to Creator Hub
+        </button>
+      </div>
+    );
   }
 
   return (
-    <div className="min-h-screen bg-transparent pb-12 animate-fade-in">
-      {/* Header section with gradient */}
-      <div className="bg-white dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 py-8 px-4 sm:px-6 lg:px-8 mb-8 relative overflow-hidden">
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-full max-w-4xl -z-10 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-indigo-100/40 via-purple-50/20 to-transparent"></div>
-        <div className="max-w-7xl mx-auto flex items-center justify-between relative z-10">
-          <div className="flex items-center gap-4">
-            <button 
+    <div className="min-h-screen pb-14 animate-fade-in text-left">
+      <div className="bg-white dark:bg-slate-950 border-b border-slate-200/80 dark:border-slate-800 py-7 px-5 sm:px-8 mb-8">
+        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
               onClick={() => navigate('/admin/your-courses')}
-              className="p-2.5 bg-slate-100 dark:bg-slate-900 hover:bg-slate-200/80 dark:hover:bg-slate-800 rounded-full transition text-slate-600 dark:text-slate-400 active:scale-95 cursor-pointer border-0 flex items-center justify-center"
+              className="p-2 bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 rounded-xl text-slate-600 dark:text-slate-300 transition shrink-0"
             >
-              <Back />
+              <ChevronLeft size={18} />
             </button>
-            <div className="text-left">
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-                Course <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 to-purple-600">Settings & Customization</span>
+            <div className="min-w-0">
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight truncate">
+                Edit Course
               </h1>
-              <p className="text-sm text-slate-500 dark:text-slate-400">Update course content, pricing, active publication states, or remove this course completely.</p>
-            </div>
-          </div>
-          <button 
-            onClick={handleDelete}
-            className="hidden sm:block px-5 py-2.5 bg-red-50 dark:bg-red-950/20 hover:bg-red-100 dark:hover:bg-red-950/45 text-red-600 dark:text-red-400 font-semibold rounded-full transition active:scale-95 border-0 cursor-pointer"
-          >
-            Delete Course
-          </button>
-        </div>
-      </div>
-
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* Left Column: Live Card Preview (4 cols) */}
-          <div className="lg:col-span-4 lg:sticky lg:top-6 text-left">
-            <div className="mb-3 text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-widest ml-1">Live Card Preview</div>
-            <div className="bg-white dark:bg-slate-950 rounded-3xl border border-slate-200/60 dark:border-slate-800 shadow-xl overflow-hidden group transition-all duration-300 hover:shadow-2xl">
-              <div className="relative h-48 sm:h-52 bg-slate-100 dark:bg-slate-900 overflow-hidden">
-                {imageLink ? (
-                  <img 
-                    src={imageLink} 
-                    alt={title} 
-                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                    onError={(e) => {
-                      e.target.onerror = null;
-                      e.target.src = "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=800";
-                    }}
-                  />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center text-slate-400 dark:text-slate-650">
-                    No image provided
-                  </div>
-                )}
-                <div className="absolute top-4 right-4 bg-slate-900/80 backdrop-blur-md text-white px-3 py-1 rounded-full text-xs font-semibold tracking-wide">
-                  {published ? '🟢 Live' : '🟠 Draft'}
-                </div>
-              </div>
-              <div className="p-6">
-                <div className="flex justify-between items-start mb-2 gap-2">
-                  <h3 className="text-xl font-bold text-slate-900 dark:text-slate-100 line-clamp-1">{title || 'Course Title'}</h3>
-                  <span className="text-lg font-extrabold text-indigo-600 dark:text-indigo-400">₹{price || '0.00'}</span>
-                </div>
-                <p className="text-slate-500 dark:text-slate-400 text-sm mb-6 line-clamp-2 h-10 leading-relaxed">{description || 'No description provided yet.'}</p>
-                <div className="w-full py-2.5 bg-indigo-50 dark:bg-indigo-950/20 text-indigo-600 dark:text-indigo-400 font-semibold rounded-xl text-center text-sm">
-                  Creator View
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Right Column: Custom glassmorphic Editor Form (8 cols) */}
-          <div className="lg:col-span-8 bg-white/80 dark:bg-slate-950/80 backdrop-blur-md p-8 rounded-3xl border border-slate-200/60 dark:border-slate-800 shadow-md text-left">
-            <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-6 flex items-center gap-2">
-              <span>📝</span> Course Details
-            </h2>
-            <div className="flex flex-col gap-6">
-              <div>
-                <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider ml-1">Course Title</label>
-                <input 
-                  type="text" 
-                  value={title} 
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g. Master React & Tailwind" 
-                  className="w-full h-12 mt-1.5 border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 rounded-xl px-4 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all text-slate-800 dark:text-slate-100 font-medium"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider ml-1">Description</label>
-                <textarea 
-                  value={description} 
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Provide an engaging description of what students will learn..." 
-                  className="w-full h-32 mt-1.5 border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 rounded-xl p-4 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all text-slate-800 dark:text-slate-100 resize-none leading-relaxed"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div>
-                  <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider ml-1">Price (INR)</label>
-                  <input 
-                    type="number" 
-                    value={price} 
-                    onChange={(e) => setPrice(e.target.value)}
-                    placeholder="e.g. 49" 
-                    className="w-full h-12 mt-1.5 border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 rounded-xl px-4 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all text-slate-800 dark:text-slate-100 font-medium"
-                  />
-                </div>
-                <div className="md:col-span-2">
-                  <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider ml-1">Course Thumbnail</label>
-                  <div className="mt-1.5 flex flex-col sm:flex-row items-start sm:items-center gap-3">
-                    <div className="flex-grow w-full">
-                      <input 
-                        type="text" 
-                        value={imageLink} 
-                        onChange={(e) => setImageLink(e.target.value)}
-                        placeholder="https://images.unsplash.com/... or upload an image ->" 
-                        className="w-full h-12 border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 rounded-xl px-4 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all text-slate-800 dark:text-slate-100"
-                      />
-                    </div>
-                    <div className="relative shrink-0 w-full sm:w-auto">
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={handleImageUpload}
-                        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                        disabled={isUploadingImage}
-                      />
-                      <button type="button" disabled={isUploadingImage} className={`w-full h-12 px-5 flex items-center justify-center gap-2 rounded-xl font-semibold transition-all ${isUploadingImage ? 'bg-slate-100 text-slate-400 cursor-not-allowed dark:bg-slate-800 dark:text-slate-500' : 'bg-indigo-50 text-indigo-600 hover:bg-indigo-100 dark:bg-indigo-900/30 dark:text-indigo-400 dark:hover:bg-indigo-900/50 border border-indigo-100 dark:border-indigo-800'} cursor-pointer border-0`}>
-                        {isUploadingImage ? <Loader2 size={18} className="animate-spin" /> : <ImagePlus size={18} />}
-                        {isUploadingImage ? 'Uploading...' : 'Upload Image'}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Status active switch */}
-              <div className="py-4 border-y border-slate-100 dark:border-slate-800 flex items-center justify-between">
-                <div>
-                  <h3 className="font-bold text-slate-800 dark:text-white">Public visibility</h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 font-normal">When enabled, students can see and purchase this course publicly.</p>
-                </div>
-                <label className="relative inline-flex items-center cursor-pointer">
-                  <input 
-                    type="checkbox" 
-                    checked={published} 
-                    onChange={(e) => setPublished(e.target.checked)}
-                    className="sr-only peer" 
-                  />
-                  <div className="w-14 h-7 bg-slate-200 dark:bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-8 peer-checked:after:border-white after:content-[''] after:absolute after:top-[4px] after:left-[4px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
-                </label>
-              </div>
-
-              {/* Form Buttons */}
-              <div className="flex flex-col sm:flex-row gap-4 mt-2">
-                <button 
-                  onClick={handleSave} 
-                  className="flex-grow h-12 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-semibold transition-all shadow-md shadow-indigo-600/20 active:scale-[0.98] border-0 cursor-pointer flex items-center justify-center"
-                >
-                  Save Changes
-                </button>
-                <button 
-                  onClick={() => navigate('/admin/your-courses')}
-                  className="px-6 h-12 bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl font-semibold transition-all active:scale-[0.98] border-0 cursor-pointer flex items-center justify-center"
-                >
-                  Discard
-                </button>
-                <button 
-                  onClick={handleDelete}
-                  className="sm:hidden h-12 bg-red-50 dark:bg-red-950/20 hover:bg-red-100 dark:hover:bg-red-900/40 text-red-600 dark:text-red-400 rounded-xl font-semibold transition-all active:scale-[0.98] border-0 cursor-pointer flex items-center justify-center"
-                >
-                  Delete Course
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-      
-      
-      {/* ═══ Delete Confirmation Modal ═══ */}
-      {isDeleteDialogOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
-          <div className="bg-white dark:bg-slate-900 rounded-3xl w-full max-w-md shadow-2xl overflow-hidden border border-slate-200 dark:border-slate-800 scale-in text-left">
-            <div className="p-6 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="p-2 bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 rounded-xl">
-                  <AlertTriangle size={24} />
-                </div>
-                <h3 className="text-xl font-bold text-slate-900 dark:text-white">Delete Course</h3>
-              </div>
-              <button onClick={() => setIsDeleteDialogOpen(false)} className="p-2 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition border-0 cursor-pointer bg-transparent">
-                <X size={20} />
-              </button>
-            </div>
-            <div className="p-6">
-              <p className="text-slate-600 dark:text-slate-300">
-                Are you absolutely sure you want to permanently delete <strong className="text-slate-900 dark:text-white">{title || 'this course'}</strong>? This action cannot be undone and will remove all associated content and data.
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                Update pricing, thumbnail, description, and visibility.
               </p>
             </div>
-            <div className="p-6 bg-slate-50 dark:bg-slate-900/50 flex flex-col sm:flex-row justify-end gap-3 rounded-b-3xl">
-              <button 
-                onClick={() => setIsDeleteDialogOpen(false)}
-                className="px-5 py-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-semibold rounded-xl hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button 
-                onClick={confirmDelete}
-                className="px-5 py-2.5 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-xl transition shadow-lg shadow-red-500/20 flex items-center justify-center gap-2 border-0 cursor-pointer"
-              >
-                <Trash2 size={18} /> Permanently Delete
-              </button>
-            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => navigate(`/admin/course/${courseId}/content`, { state: { course } })}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-xs font-semibold hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition"
+            >
+              <Video size={15} /> Manage Content
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowDeleteModal(true)}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400 text-xs font-semibold hover:bg-rose-100 dark:hover:bg-rose-950/60 transition"
+            >
+              <Trash2 size={14} /> Delete
+            </button>
           </div>
         </div>
-      )}
+      </div>
+
+      <div className="max-w-7xl mx-auto px-5 sm:px-8">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          {/* Live Card Preview */}
+          <div className="lg:col-span-4 lg:sticky lg:top-8">
+            <div className="mb-2.5 text-xs font-semibold text-slate-400 uppercase tracking-wider">
+              Live Preview
+            </div>
+            <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 overflow-hidden shadow-sm">
+              <div className="relative aspect-video bg-slate-100 dark:bg-slate-800">
+                <img
+                  src={imageLink || FALLBACK_COURSE_IMAGE}
+                  alt={title}
+                  onError={(e) => {
+                    e.currentTarget.onerror = null;
+                    e.currentTarget.src = FALLBACK_COURSE_IMAGE;
+                  }}
+                  className="w-full h-full object-cover"
+                />
+                <div className="absolute top-3 left-3 bg-slate-900/80 text-white px-2.5 py-1 rounded-full text-[11px] font-semibold">
+                  {published ? 'Live' : 'Draft'}
+                </div>
+                <div className="absolute top-3 right-3 bg-white/95 dark:bg-slate-900/90 text-slate-900 dark:text-white px-2.5 py-1 rounded-full text-xs font-bold">
+                  {formatPrice(price)}
+                </div>
+              </div>
+              <div className="p-4">
+                <h3 className="font-bold text-slate-900 dark:text-white line-clamp-1">
+                  {title || 'Course Title'}
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 line-clamp-2 min-h-[2rem]">
+                  {description || 'No description added yet.'}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Form */}
+          <form
+            onSubmit={handleSave}
+            className="lg:col-span-8 bg-white dark:bg-slate-900 p-6 sm:p-8 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-5"
+          >
+            <div>
+              <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">
+                Course Title
+              </label>
+              <input
+                type="text"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                required
+                className="w-full h-11 border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 rounded-xl px-4 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">
+                Description
+              </label>
+              <textarea
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                rows={4}
+                placeholder="Describe what learners will gain from this course..."
+                className="w-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 rounded-xl p-3.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 resize-y"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">
+                Price (INR)
+              </label>
+              <input
+                type="number"
+                min="0"
+                step="1"
+                value={price}
+                onChange={(e) => setPrice(e.target.value)}
+                className="w-full sm:max-w-xs h-11 border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 rounded-xl px-4 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">
+                Thumbnail
+              </label>
+              <div className="flex flex-col sm:flex-row gap-2.5">
+                <input
+                  type="text"
+                  value={imageLink}
+                  onChange={(e) => setImageLink(e.target.value)}
+                  placeholder="https://... or upload an image"
+                  className="flex-1 h-11 border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 rounded-xl px-4 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
+                />
+                <label className="shrink-0 h-11 px-4 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer transition">
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleImageUpload}
+                    disabled={uploadingImage}
+                    className="sr-only"
+                  />
+                  {uploadingImage ? <Loader2 size={15} className="animate-spin" /> : <ImagePlus size={15} />}
+                  {uploadingImage ? 'Uploading...' : 'Upload Image'}
+                </label>
+              </div>
+            </div>
+
+            <div className="py-4 border-y border-slate-100 dark:border-slate-800 flex items-center justify-between gap-4">
+              <div>
+                <h3 className="font-semibold text-sm text-slate-900 dark:text-white">Published</h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Visible in the public catalog for learners to enroll.
+                </p>
+              </div>
+              <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                <input
+                  type="checkbox"
+                  checked={published}
+                  onChange={(e) => setPublished(e.target.checked)}
+                  className="sr-only peer"
+                />
+                <div className="w-12 h-6 bg-slate-200 dark:bg-slate-700 rounded-full peer peer-checked:bg-indigo-600 after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-6" />
+              </label>
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-3 pt-1">
+              <button
+                type="submit"
+                disabled={saving || uploadingImage}
+                className="flex-1 h-11 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold shadow-md shadow-indigo-600/20 transition flex items-center justify-center gap-2 disabled:opacity-60"
+              >
+                {saving && <Loader2 size={16} className="animate-spin" />}
+                Save Changes
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/admin/your-courses')}
+                className="px-6 h-11 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-sm font-semibold transition"
+              >
+                Back
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <ConfirmModal
+        open={showDeleteModal}
+        title="Delete Course"
+        message={
+          <>
+            Permanently delete <strong className="text-slate-900 dark:text-white">{title}</strong>?
+            All sections, videos, comments, and media will be removed.
+          </>
+        }
+        confirmLabel="Permanently Delete"
+        loading={deleting}
+        onConfirm={confirmDelete}
+        onCancel={() => setShowDeleteModal(false)}
+      />
     </div>
   );
 }
