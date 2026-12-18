@@ -83,7 +83,7 @@ Follow these instructions to get a copy of the project up and running on your lo
     - Create a `.env` file in the `Frontend` directory:
       ```env
       VITE_GOOGLE_CLIENT_ID="your_google_client_id"
-      VITE_API_URL="http://localhost:3000/api/v1"
+      VITE_BACKEND_URL="http://localhost:3000/api/v1"
       ```
     - Start the frontend development server:
       ```bash
