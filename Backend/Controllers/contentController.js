@@ -44,7 +44,7 @@ async function reduceCreatorStorage(creatorId, bytes) {
 const getUploadSignature = async (req, res, next) => {
   const { resourceType } = req.body;
   if (!resourceType || !['image', 'video'].includes(resourceType)) {
-    return next(new ErrorHandler(400, 'resourceType must be "image" or "video"'));
+    return next(new ErrorHandler(400, 'Please upload a valid image or video file.'));
   }
 
   try {
@@ -182,7 +182,7 @@ const createVideo = async (req, res, next) => {
   const description = req.body.description?.trim() || '';
 
   if (!publicId || !title || bytes === undefined) {
-    return next(new ErrorHandler(400, 'publicId, title, and bytes are required'));
+    return next(new ErrorHandler(400, 'Video title and uploaded file details are required.'));
   }
 
   try {

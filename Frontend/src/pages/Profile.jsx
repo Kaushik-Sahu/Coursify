@@ -4,7 +4,7 @@ import { User, Mail, Shield, Settings2, Lock, Bell, Moon, BookOpen, HardDrive, L
 import { toast } from 'sonner';
 import { userState, darkModeState } from '../store/atoms';
 import api from '../api';
-import { formatBytes, getErrorMessage } from '../utils/format';
+import { formatBytes, notifyError } from '../utils/format';
 
 export default function Profile() {
   const userRole = useRecoilValue(userState);
@@ -43,7 +43,7 @@ export default function Profile() {
         if (typeof user.pushNotif === 'boolean') setPushNotif(user.pushNotif);
       })
       .catch((err) => {
-        if (!cancelled) toast.error(getErrorMessage(err, 'Failed to load profile.'));
+        if (!cancelled) notifyError(err, 'Failed to load profile.');
       })
       .finally(() => {
         if (!cancelled) setLoadingProfile(false);
@@ -83,7 +83,7 @@ export default function Profile() {
       setConfirmPassword('');
       toast.success('Password updated successfully.');
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Failed to update password.'));
+      notifyError(err, 'Failed to update password.');
     } finally {
       setSavingPassword(false);
     }
@@ -95,7 +95,7 @@ export default function Profile() {
       await api.put(`${basePath}/me/preferences`, { emailNotif, pushNotif });
       toast.success('Preferences saved.');
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Failed to save preferences.'));
+      notifyError(err, 'Failed to save preferences.');
     } finally {
       setSavingPrefs(false);
     }

@@ -22,7 +22,7 @@ import { toast } from 'sonner';
 import api from '../api';
 import { userState } from '../store/atoms';
 import ConfirmModal from '../components/ConfirmModal';
-import { formatBytes, formatDate, getErrorMessage } from '../utils/format';
+import { formatBytes, formatDate, notifyError } from '../utils/format';
 
 const ITEMS_PER_PAGE = 15;
 
@@ -88,7 +88,7 @@ export default function SuperAdminDashboard() {
       setStats(res.data.stats);
       if (forceRefresh) toast.success('Statistics refreshed.');
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Failed to fetch statistics.'));
+      notifyError(err, 'Failed to fetch statistics.');
     } finally {
       setLoadingStats(false);
     }
@@ -105,7 +105,7 @@ export default function SuperAdminDashboard() {
       setUsersPage(res.data.page || 1);
       setUsersTotalPages(res.data.totalPages || 1);
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Failed to fetch users.'));
+      notifyError(err, 'Failed to fetch users.');
     } finally {
       setUsersLoading(false);
     }
@@ -122,7 +122,7 @@ export default function SuperAdminDashboard() {
       setCreatorsPage(res.data.page || 1);
       setCreatorsTotalPages(res.data.totalPages || 1);
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Failed to fetch creators.'));
+      notifyError(err, 'Failed to fetch creators.');
     } finally {
       setCreatorsLoading(false);
     }
@@ -139,7 +139,7 @@ export default function SuperAdminDashboard() {
       setReportsPage(res.data.page || 1);
       setReportsTotalPages(res.data.totalPages || 1);
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Failed to fetch reports.'));
+      notifyError(err, 'Failed to fetch reports.');
     } finally {
       setReportsLoading(false);
     }
@@ -183,7 +183,7 @@ export default function SuperAdminDashboard() {
       }
       setConfirmState(null);
     } catch (err) {
-      toast.error(getErrorMessage(err, `Failed to delete ${confirmState.type}.`));
+      notifyError(err, `Failed to delete ${confirmState.type}.`);
     } finally {
       setConfirmLoading(false);
     }
@@ -197,7 +197,7 @@ export default function SuperAdminDashboard() {
       fetchReports(reportsPage, reportsStatusFilter);
       fetchStats();
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Failed to update report status.'));
+      notifyError(err, 'Failed to update report status.');
     } finally {
       setActionLoading(null);
     }
@@ -216,7 +216,7 @@ export default function SuperAdminDashboard() {
       toast.success('Email sent successfully.');
       setReportEmailMessage('');
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Failed to send email.'));
+      notifyError(err, 'Failed to send email.');
     } finally {
       setReportEmailLoading(false);
     }
@@ -240,7 +240,7 @@ export default function SuperAdminDashboard() {
         )
       );
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Failed to update video visibility.'));
+      notifyError(err, 'Failed to update video visibility.');
     } finally {
       setVideoActionLoading(false);
     }
@@ -257,7 +257,7 @@ export default function SuperAdminDashboard() {
       toast.success(res.data.message || `${elevateTarget.username} elevated to SuperAdmin.`);
       setElevateTarget(null);
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Failed to elevate account.'));
+      notifyError(err, 'Failed to elevate account.');
     } finally {
       setElevateLoading(false);
     }

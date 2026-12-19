@@ -1,9 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Search, ChevronLeft, ChevronRight, X, UserX, UserCheck, Loader2 } from 'lucide-react';
-import { toast } from 'sonner';
 import api from '../api';
-import { formatBytes, formatDate, getErrorMessage } from '../utils/format';
+import { formatBytes, formatDate, notifyError } from '../utils/format';
 
 export default function SACreatorsList() {
   const navigate = useNavigate();
@@ -24,7 +23,7 @@ export default function SACreatorsList() {
       setPage(res.data.page || 1);
       setTotalPages(res.data.totalPages || 1);
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Failed to load creators.'));
+      notifyError(err, 'Failed to load creators.');
     } finally {
       setLoading(false);
     }

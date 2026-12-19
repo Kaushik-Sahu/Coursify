@@ -214,23 +214,26 @@ const createAuthHandlers = (Model, userType) => {
   const refresh = async (req, res, next) => {
     const { refreshToken } = req.cookies;
     if (!refreshToken) {
-      return next(new ErrorHandler(401, 'No refresh token provided'));
+      return next(new ErrorHandler(401, 'Your session has expired. Please sign in again.', { code: 'SESSION_EXPIRED' }));
     }
 
     try {
       const decoded = jwt.verify(refreshToken, process.env.REFRESH_TOKEN_SECRET);
       if (decoded.role && decoded.role !== userType) {
-        return next(new ErrorHandler(403, 'Invalid refresh token for this role'));
+        res.clearCookie('refreshToken', getClearCookieOptions());
+        return next(new ErrorHandler(401, 'Your session has expired. Please sign in again.', { code: 'SESSION_EXPIRED' }));
       }
 
       // refreshToken has select: false in the schema, so we must opt in explicitly.
       const user = await Model.findById(decoded.id).select('+refreshToken');
       if (!user || user.refreshToken !== refreshToken) {
-        return next(new ErrorHandler(403, 'Invalid or expired refresh token'));
+        res.clearCookie('refreshToken', getClearCookieOptions());
+        return next(new ErrorHandler(401, 'Your session has expired. Please sign in again.', { code: 'SESSION_EXPIRED' }));
       }
 
       if (user.blocked) {
-        return next(new ErrorHandler(403, 'Your account has been suspended.'));
+        res.clearCookie('refreshToken', getClearCookieOptions());
+        return next(new ErrorHandler(403, 'Your account has been suspended.', { code: 'ACCOUNT_SUSPENDED' }));
       }
 
       const { accessToken, refreshToken: newRefreshToken } = generateTokens(user, userType);
@@ -239,9 +242,10 @@ const createAuthHandlers = (Model, userType) => {
 
       res.cookie('refreshToken', newRefreshToken, getCookieOptions());
 
-      return res.json({ accessToken });
+      return res.json({ accessToken, role: roleSlug(userType) });
     } catch {
-      return next(new ErrorHandler(403, 'Invalid refresh token'));
+      res.clearCookie('refreshToken', getClearCookieOptions());
+      return next(new ErrorHandler(401, 'Your session has expired. Please sign in again.', { code: 'SESSION_EXPIRED' }));
     }
   };
 

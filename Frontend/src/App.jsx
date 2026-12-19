@@ -1,21 +1,74 @@
 import { useEffect } from 'react';
-import { useRecoilState, useRecoilValue } from 'recoil';
-import { useLocation } from 'react-router-dom';
-import { sidebarState, darkModeState } from './store/atoms';
+import { useRecoilState, useRecoilValue, useSetRecoilState } from 'recoil';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
+import { sidebarState, darkModeState, userState, authModalState } from './store/atoms';
 import { Header } from './components/Header';
 import { Sidebar } from './ui/Sidebar';
 import AuthModal from './components/AuthModal';
 import AppRoutes from './routes';
 
+const PROTECTED_PREFIXES = ['/purchased', '/wishlist', '/profile', '/settings', '/admin', '/superadmin'];
+
+function isProtectedPath(pathname) {
+  if (pathname === '/superadmin/login') return false;
+  return PROTECTED_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+}
+
 function App() {
   const [open, setOpen] = useRecoilState(sidebarState);
   const darkMode = useRecoilValue(darkModeState);
+  const setUser = useSetRecoilState(userState);
+  const setAuthModal = useSetRecoilState(authModalState);
   const location = useLocation();
+  const navigate = useNavigate();
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', darkMode);
     localStorage.setItem('darkMode', String(darkMode));
   }, [darkMode]);
+
+  useEffect(() => {
+    const handleAuthExpired = (event) => {
+      const { isSuperAdmin, suspended } = event.detail || {};
+      setUser(null);
+
+      if (isProtectedPath(location.pathname) || suspended) {
+        toast.info(
+          suspended
+            ? 'Your account has been suspended.'
+            : 'Please sign in again to continue.',
+          { id: 'session-expired' }
+        );
+
+        if (isSuperAdmin) {
+          if (location.pathname !== '/superadmin/login') {
+            navigate('/superadmin/login', { replace: true });
+          }
+        } else {
+          navigate('/', { replace: true });
+          if (!suspended) {
+            setAuthModal({ mode: 'login', role: 'user' });
+          }
+        }
+      }
+    };
+
+    const handleStorage = (event) => {
+      if (event.key === 'accessToken' && !event.newValue) {
+        setUser(null);
+      } else if (event.key === 'type' && localStorage.getItem('accessToken')) {
+        setUser(event.newValue || null);
+      }
+    };
+
+    window.addEventListener('auth:expired', handleAuthExpired);
+    window.addEventListener('storage', handleStorage);
+    return () => {
+      window.removeEventListener('auth:expired', handleAuthExpired);
+      window.removeEventListener('storage', handleStorage);
+    };
+  }, [location.pathname, navigate, setUser, setAuthModal]);
 
   const isFullScreenRoute = location.pathname === '/superadmin/login';
 

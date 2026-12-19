@@ -16,7 +16,7 @@ import {
 import { toast } from 'sonner';
 import api from '../api';
 import ConfirmModal from '../components/ConfirmModal';
-import { formatDate, formatPrice, getErrorMessage } from '../utils/format';
+import { formatDate, formatPrice, isSilentError, notifyError } from '../utils/format';
 
 export default function SAUserDetail() {
   const { userId } = useParams();
@@ -41,8 +41,10 @@ export default function SAUserDetail() {
       setReports(userRes.data.reports || []);
       setAllCourses(coursesRes.data.courses || []);
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Failed to load user details.'));
-      navigate('/superadmin/manage/users');
+      if (!isSilentError(err)) {
+        notifyError(err, 'Failed to load user details.');
+        navigate('/superadmin/manage/users');
+      }
     } finally {
       setLoading(false);
     }
@@ -59,7 +61,7 @@ export default function SAUserDetail() {
       toast.success(res.data.message);
       setUser((prev) => ({ ...prev, blocked: res.data.blocked }));
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Failed to update status.'));
+      notifyError(err, 'Failed to update status.');
     } finally {
       setActionLoading(false);
     }
@@ -74,7 +76,7 @@ export default function SAUserDetail() {
       setSelectedCourseId('');
       fetchData();
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Failed to grant course access.'));
+      notifyError(err, 'Failed to grant course access.');
     } finally {
       setActionLoading(false);
     }
@@ -98,7 +100,7 @@ export default function SAUserDetail() {
       }
       setConfirmState(null);
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Action failed.'));
+      notifyError(err, 'Action failed.');
     } finally {
       setActionLoading(false);
     }

@@ -5,7 +5,7 @@ import { ShieldCheck, Eye, EyeOff, Lock, User, ArrowLeft, Loader2 } from 'lucide
 import { toast } from 'sonner';
 import { userState } from '../store/atoms';
 import api from '../api';
-import { getErrorMessage } from '../utils/format';
+import { notifyError } from '../utils/format';
 
 export default function SuperAdminLogin() {
   const [username, setUsername] = useState('');
@@ -34,7 +34,7 @@ export default function SuperAdminLogin() {
       toast.success('Welcome back, SuperAdmin.');
       navigate('/superadmin/dashboard');
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Login failed.'));
+      notifyError(err, 'Login failed.');
     } finally {
       setLoading(false);
     }

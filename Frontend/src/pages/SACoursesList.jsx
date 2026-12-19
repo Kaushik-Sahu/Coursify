@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import api from '../api';
 import ConfirmModal from '../components/ConfirmModal';
 import CourseMessageModal from '../components/CourseMessageModal';
-import { formatDate, formatPrice, getErrorMessage } from '../utils/format';
+import { formatDate, formatPrice, notifyError } from '../utils/format';
 
 export default function SACoursesList() {
   const navigate = useNavigate();
@@ -30,7 +30,7 @@ export default function SACoursesList() {
       setPage(res.data.page || 1);
       setTotalPages(res.data.totalPages || 1);
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Failed to load courses.'));
+      notifyError(err, 'Failed to load courses.');
     } finally {
       setLoading(false);
     }
@@ -55,7 +55,7 @@ export default function SACoursesList() {
       );
       toast.success(res.data.message);
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Failed to update course visibility.'));
+      notifyError(err, 'Failed to update course visibility.');
     } finally {
       setTogglingId(null);
     }
@@ -71,7 +71,7 @@ export default function SACoursesList() {
       toast.success('Course deleted.');
       setDeleteTarget(null);
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Failed to delete course.'));
+      notifyError(err, 'Failed to delete course.');
     } finally {
       setDeleting(false);
     }

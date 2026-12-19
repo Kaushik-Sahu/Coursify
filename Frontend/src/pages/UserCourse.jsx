@@ -29,7 +29,7 @@ import {
   formatDate,
   formatDuration,
   formatPrice,
-  getErrorMessage,
+  notifyError,
 } from '../utils/format';
 
 export function UserCourse() {
@@ -196,8 +196,8 @@ export function UserCourse() {
       setComments((prev) => [...prev, ...(res.data.comments || [])]);
       setCommentsPage(nextPage);
       setHasMoreComments(Boolean(res.data.hasMore));
-    } catch {
-      toast.error('Failed to load more comments.');
+    } catch (err) {
+      notifyError(err, 'Failed to load more comments.');
     } finally {
       setCommentsLoading(false);
     }
@@ -219,7 +219,7 @@ export function UserCourse() {
       await loadContent();
       toast.success('Enrolled! Welcome to the classroom.');
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Failed to enroll in this course.'));
+      notifyError(err, 'Failed to enroll in this course.');
     } finally {
       setPurchasing(false);
     }
@@ -238,7 +238,7 @@ export function UserCourse() {
       setIsWishlisted(res.data.wishlisted);
       toast.success(res.data.message);
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Failed to update wishlist.'));
+      notifyError(err, 'Failed to update wishlist.');
     } finally {
       setWishlistLoading(false);
     }
@@ -251,7 +251,7 @@ export function UserCourse() {
       setCourse((prev) => (prev ? { ...prev, published: res.data.published } : prev));
       toast.success(res.data.message);
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Failed to update course visibility.'));
+      notifyError(err, 'Failed to update course visibility.');
     } finally {
       setTogglingPublish(false);
     }
@@ -273,7 +273,7 @@ export function UserCourse() {
       setActiveVideo((prev) => (prev?._id === video._id ? { ...prev, hidden: nextHidden } : prev));
       toast.success(res.data.message);
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Failed to update video visibility.'));
+      notifyError(err, 'Failed to update video visibility.');
     } finally {
       setTogglingVideoId(null);
     }
@@ -311,7 +311,7 @@ export function UserCourse() {
       setTotalComments((c) => c + 1);
       setNewCommentText('');
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Failed to post comment.'));
+      notifyError(err, 'Failed to post comment.');
     } finally {
       setPostingComment(false);
     }
@@ -337,7 +337,7 @@ export function UserCourse() {
       setReportSubject('');
       setReportDescription('');
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Failed to submit report.'));
+      notifyError(err, 'Failed to submit report.');
     } finally {
       setReportLoading(false);
     }

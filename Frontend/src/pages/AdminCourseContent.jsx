@@ -20,7 +20,7 @@ import {
 import { toast } from 'sonner';
 import api from '../api';
 import ConfirmModal from '../components/ConfirmModal';
-import { formatBytes, formatDate, formatDuration, getErrorMessage } from '../utils/format';
+import { formatBytes, formatDate, formatDuration, getErrorMessage, isSilentError, notifyError } from '../utils/format';
 
 export default function AdminCourseContent() {
   const { courseId } = useParams();
@@ -79,7 +79,7 @@ export default function AdminCourseContent() {
         }
       })
       .catch((err) => {
-        if (!cancelled) setError(getErrorMessage(err, 'Failed to fetch course content.'));
+        if (!cancelled && !isSilentError(err)) setError(getErrorMessage(err, 'Failed to fetch course content.'));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -179,7 +179,7 @@ export default function AdminCourseContent() {
       setTotalComments((c) => c + 1);
       setNewCommentText('');
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Failed to post comment.'));
+      notifyError(err, 'Failed to post comment.');
     } finally {
       setPostingComment(false);
     }
@@ -201,7 +201,7 @@ export default function AdminCourseContent() {
       setShowSectionModal(false);
       toast.success('Section created.');
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Failed to create section.'));
+      notifyError(err, 'Failed to create section.');
     } finally {
       setCreatingSection(false);
     }
@@ -278,7 +278,7 @@ export default function AdminCourseContent() {
       setShowUploadModal(false);
       toast.success('Video uploaded and ready to preview!');
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Failed to upload video.'));
+      notifyError(err, 'Failed to upload video.');
     } finally {
       setUploading(false);
     }
@@ -321,7 +321,7 @@ export default function AdminCourseContent() {
       setEditingVideo(null);
       toast.success('Lesson updated.');
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Failed to update lesson.'));
+      notifyError(err, 'Failed to update lesson.');
     } finally {
       setSavingEdit(false);
     }
@@ -345,7 +345,7 @@ export default function AdminCourseContent() {
       );
       toast.success(!video.hidden ? 'Lesson hidden from students.' : 'Lesson is visible to students.');
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Failed to update visibility.'));
+      notifyError(err, 'Failed to update visibility.');
     }
   };
 
@@ -372,7 +372,7 @@ export default function AdminCourseContent() {
       }
       setConfirmState(null);
     } catch (err) {
-      toast.error(getErrorMessage(err, `Failed to delete ${confirmState.type}.`));
+      notifyError(err, `Failed to delete ${confirmState.type}.`);
     } finally {
       setConfirmLoading(false);
     }

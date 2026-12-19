@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { MessageSquare, Send, X, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import api from '../api';
-import { getErrorMessage } from '../utils/format';
+import { notifyError } from '../utils/format';
 
 export default function CourseMessageModal({ course, onClose }) {
   const [target, setTarget] = useState('creator');
@@ -44,7 +44,7 @@ export default function CourseMessageModal({ course, onClose }) {
       setSendEmail(false);
       onClose?.();
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Failed to send message.'));
+      notifyError(err, 'Failed to send message.');
     } finally {
       setSending(false);
     }

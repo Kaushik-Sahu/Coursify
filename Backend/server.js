@@ -15,6 +15,7 @@ const { startCleanupJob } = require('./jobs/cleanupTemp');
 
 dotenv.config();
 const app = express();
+app.set('trust proxy', 1);
 
 const allowedOrigins = [
   process.env.CLIENT_URL,

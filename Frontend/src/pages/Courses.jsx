@@ -7,7 +7,7 @@ import api from '../api';
 import { Card } from '../ui/Card';
 import CourseMessageModal from '../components/CourseMessageModal';
 import { userState, authModalState } from '../store/atoms';
-import { getErrorMessage } from '../utils/format';
+import { getErrorMessage, isSilentError, notifyError } from '../utils/format';
 
 function CourseSkeletonGrid() {
   return (
@@ -57,7 +57,7 @@ export function Courses() {
         if (!cancelled) setCourses(res.data.courses || []);
       })
       .catch((err) => {
-        if (!cancelled) setError(getErrorMessage(err, 'Failed to load courses.'));
+        if (!cancelled && !isSilentError(err)) setError(getErrorMessage(err, 'Failed to load courses.'));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -83,7 +83,7 @@ export function Courses() {
       );
       toast.success('Enrolled successfully! Ready to learn.');
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Failed to enroll in course.'));
+      notifyError(err, 'Failed to enroll in course.');
     } finally {
       setPurchasingId(null);
     }
@@ -103,7 +103,7 @@ export function Courses() {
       );
       toast.success(res.data.message);
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Failed to update wishlist.'));
+      notifyError(err, 'Failed to update wishlist.');
     }
   };
 

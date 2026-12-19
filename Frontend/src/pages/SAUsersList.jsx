@@ -1,9 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Search, ChevronLeft, ChevronRight, X, UserX, UserCheck, Loader2 } from 'lucide-react';
-import { toast } from 'sonner';
 import api from '../api';
-import { formatDate, getErrorMessage } from '../utils/format';
+import { formatDate, notifyError } from '../utils/format';
 
 export default function SAUsersList() {
   const navigate = useNavigate();
@@ -24,7 +23,7 @@ export default function SAUsersList() {
       setPage(res.data.page || 1);
       setTotalPages(res.data.totalPages || 1);
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Failed to load users.'));
+      notifyError(err, 'Failed to load users.');
     } finally {
       setLoading(false);
     }

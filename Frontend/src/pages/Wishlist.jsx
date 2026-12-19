@@ -4,7 +4,7 @@ import { Heart } from 'lucide-react';
 import { toast } from 'sonner';
 import api from '../api';
 import { Card } from '../ui/Card';
-import { getErrorMessage } from '../utils/format';
+import { getErrorMessage, isSilentError, notifyError } from '../utils/format';
 
 export function Wishlist() {
   const [courses, setCourses] = useState([]);
@@ -21,7 +21,7 @@ export function Wishlist() {
         if (!cancelled) setCourses(res.data.wishlist || []);
       })
       .catch((err) => {
-        if (!cancelled) setError(getErrorMessage(err, 'Failed to load your wishlist.'));
+        if (!cancelled && !isSilentError(err)) setError(getErrorMessage(err, 'Failed to load your wishlist.'));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -38,7 +38,7 @@ export function Wishlist() {
       setCourses((prev) => prev.filter((c) => c._id !== courseId));
       toast.success('Removed from wishlist.');
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Failed to update wishlist.'));
+      notifyError(err, 'Failed to update wishlist.');
     }
   };
 
@@ -49,7 +49,7 @@ export function Wishlist() {
       setCourses((prev) => prev.filter((c) => c._id !== courseId));
       toast.success('Enrolled! Added to My Learning.');
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Failed to enroll in course.'));
+      notifyError(err, 'Failed to enroll in course.');
     } finally {
       setPurchasingId(null);
     }

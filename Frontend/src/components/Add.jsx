@@ -4,7 +4,7 @@ import axios from 'axios';
 import { Plus, ImagePlus, Loader2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import api from '../api';
-import { getErrorMessage } from '../utils/format';
+import { notifyError } from '../utils/format';
 
 export default function AddCourse({ setCourses }) {
   const [open, setOpen] = useState(false);
@@ -59,7 +59,7 @@ export default function AddCourse({ setCourses }) {
       setImage(uploadRes.data.secure_url);
       toast.success('Thumbnail uploaded.');
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Failed to upload thumbnail.'));
+      notifyError(err, 'Failed to upload thumbnail.');
     } finally {
       setUploadingImage(false);
       e.target.value = '';
@@ -101,7 +101,7 @@ export default function AddCourse({ setCourses }) {
       resetForm();
       setOpen(false);
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Failed to create course.'));
+      notifyError(err, 'Failed to create course.');
     } finally {
       setSaving(false);
     }

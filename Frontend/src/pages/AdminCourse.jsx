@@ -5,7 +5,7 @@ import { ChevronLeft, ImagePlus, Loader2, Trash2, Video } from 'lucide-react';
 import { toast } from 'sonner';
 import api from '../api';
 import ConfirmModal from '../components/ConfirmModal';
-import { FALLBACK_COURSE_IMAGE, formatPrice, getErrorMessage } from '../utils/format';
+import { FALLBACK_COURSE_IMAGE, formatPrice, getErrorMessage, isSilentError, notifyError } from '../utils/format';
 
 export function AdminCourse() {
   const { courseId } = useParams();
@@ -43,7 +43,7 @@ export function AdminCourse() {
         setPublished(Boolean(fetched.published));
       })
       .catch((err) => {
-        if (!cancelled) setError(getErrorMessage(err, 'Failed to fetch course details.'));
+        if (!cancelled && !isSilentError(err)) setError(getErrorMessage(err, 'Failed to fetch course details.'));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -80,7 +80,7 @@ export function AdminCourse() {
       setImageLink(updated.image || '');
       toast.success('Course details saved.');
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Failed to update course.'));
+      notifyError(err, 'Failed to update course.');
     } finally {
       setSaving(false);
     }
@@ -114,7 +114,7 @@ export function AdminCourse() {
       setImageLink(uploadRes.data.secure_url);
       toast.success('Thumbnail uploaded. Click Save Changes to apply.');
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Failed to upload thumbnail.'));
+      notifyError(err, 'Failed to upload thumbnail.');
     } finally {
       setUploadingImage(false);
       e.target.value = '';
@@ -128,7 +128,7 @@ export function AdminCourse() {
       toast.success('Course deleted successfully.');
       navigate('/admin/your-courses');
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Failed to delete course.'));
+      notifyError(err, 'Failed to delete course.');
       setDeleting(false);
     }
   };

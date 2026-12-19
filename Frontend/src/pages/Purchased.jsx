@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { GraduationCap } from 'lucide-react';
 import api from '../api';
 import { Card } from '../ui/Card';
-import { getErrorMessage } from '../utils/format';
+import { getErrorMessage, isSilentError } from '../utils/format';
 
 export function Purchased() {
   const [courses, setCourses] = useState([]);
@@ -19,7 +19,7 @@ export function Purchased() {
         if (!cancelled) setCourses(res.data.purchasedCourses || []);
       })
       .catch((err) => {
-        if (!cancelled) setError(getErrorMessage(err, 'Failed to fetch your enrolled courses.'));
+        if (!cancelled && !isSilentError(err)) setError(getErrorMessage(err, 'Failed to fetch your enrolled courses.'));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);

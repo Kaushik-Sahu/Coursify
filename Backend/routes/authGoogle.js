@@ -11,10 +11,10 @@ router.post('/', async (req, res) => {
   const { token, role, username } = req.body;
 
   if (!token) {
-    return res.status(400).json({ success: false, error: 'Google token is required.' });
+    return res.status(400).json({ success: false, error: 'Google sign-in failed. Please try again.' });
   }
   if (!['user', 'admin'].includes(role)) {
-    return res.status(400).json({ success: false, error: 'Role must be "user" or "admin".' });
+    return res.status(400).json({ success: false, error: 'Please select Learner or Creator to continue.' });
   }
   if (!process.env.GOOGLE_CLIENT_ID) {
     return res.status(500).json({ success: false, error: 'Google Sign-In is not configured on the server.' });
@@ -111,7 +111,7 @@ router.post('/', async (req, res) => {
     if (err.code === 11000) {
       return res.status(409).json({ success: false, error: 'An account with this detail already exists.' });
     }
-    return res.status(401).json({ success: false, error: 'Invalid or expired Google token.' });
+    return res.status(401).json({ success: false, error: 'Google sign-in failed. Please try again.' });
   }
 });
 

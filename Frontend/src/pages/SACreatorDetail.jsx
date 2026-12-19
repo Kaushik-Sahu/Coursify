@@ -16,7 +16,7 @@ import {
 import { toast } from 'sonner';
 import api from '../api';
 import ConfirmModal from '../components/ConfirmModal';
-import { formatBytes, formatDate, formatPrice, getErrorMessage } from '../utils/format';
+import { formatBytes, formatDate, formatPrice, isSilentError, notifyError } from '../utils/format';
 
 export default function SACreatorDetail() {
   const { creatorId } = useParams();
@@ -43,8 +43,8 @@ export default function SACreatorDetail() {
         setReportsFiled(res.data.reportsFiled || []);
       })
       .catch((err) => {
-        if (!cancelled) {
-          toast.error(getErrorMessage(err, 'Failed to load creator details.'));
+        if (!cancelled && !isSilentError(err)) {
+          notifyError(err, 'Failed to load creator details.');
           navigate('/superadmin/manage/creators');
         }
       })
@@ -64,7 +64,7 @@ export default function SACreatorDetail() {
       toast.success(res.data.message);
       setCreator((prev) => ({ ...prev, blocked: res.data.blocked }));
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Failed to update status.'));
+      notifyError(err, 'Failed to update status.');
     } finally {
       setActionLoading(false);
     }
@@ -77,7 +77,7 @@ export default function SACreatorDetail() {
       toast.success('Creator and their courses deleted.');
       navigate('/superadmin/manage/creators');
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Failed to delete creator.'));
+      notifyError(err, 'Failed to delete creator.');
       setActionLoading(false);
     }
   };

@@ -6,7 +6,7 @@ import AddCourse from '../components/Add';
 import ConfirmModal from '../components/ConfirmModal';
 import { Card } from '../ui/Card';
 import api from '../api';
-import { getErrorMessage } from '../utils/format';
+import { getErrorMessage, isSilentError, notifyError } from '../utils/format';
 
 export function Yours() {
   const [courses, setCourses] = useState([]);
@@ -24,7 +24,7 @@ export function Yours() {
         if (!cancelled) setCourses(res.data.courses || []);
       })
       .catch((err) => {
-        if (!cancelled) setError(getErrorMessage(err, 'Unable to load your courses.'));
+        if (!cancelled && !isSilentError(err)) setError(getErrorMessage(err, 'Unable to load your courses.'));
       })
       .finally(() => {
         if (!cancelled) setIsLoading(false);
@@ -44,7 +44,7 @@ export function Yours() {
       toast.success('Course deleted successfully.');
       setDeleteTarget(null);
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Failed to delete course.'));
+      notifyError(err, 'Failed to delete course.');
     } finally {
       setDeleting(false);
     }

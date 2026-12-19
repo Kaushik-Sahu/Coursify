@@ -1,13 +1,45 @@
+import { toast } from 'sonner';
+
 export const FALLBACK_COURSE_IMAGE =
   'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?q=80&w=1000&auto=format&fit=crop';
 
+const INTERNAL_ERROR_PATTERNS = [
+  /refresh token/i,
+  /access token/i,
+  /\bjwt\b/i,
+  /no token provided/i,
+  /invalid token/i,
+  /request failed with status code/i,
+  /network error/i,
+  /econnrefused/i,
+  /cast to objectid/i,
+  /buffering timed out/i,
+  /cannot read propert/i,
+];
+
+export function isSilentError(err) {
+  return Boolean(err?.isAuthExpired || err?.silent);
+}
+
 export function getErrorMessage(err, fallback = 'Something went wrong. Please try again.') {
-  return (
+  if (isSilentError(err)) return '';
+
+  const raw =
     err?.response?.data?.error ||
     err?.response?.data?.message ||
     err?.message ||
-    fallback
-  );
+    '';
+
+  if (!raw || INTERNAL_ERROR_PATTERNS.some((pattern) => pattern.test(raw))) {
+    return fallback;
+  }
+
+  return raw;
+}
+
+export function notifyError(err, fallback = 'Something went wrong. Please try again.') {
+  if (isSilentError(err)) return;
+  toast.error(getErrorMessage(err, fallback));
 }
 
 export function formatDate(dateStr, id, withTime = false) {
